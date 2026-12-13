@@ -27,6 +27,23 @@ def exchange_calendar(name, year):
     return xc.get_calendar(name, start=f"{year - 2}-01-01", end=f"{year + 1}-12-31")
 
 
+EXCHANGE_CALENDARS = {
+    "IDX": ("XIDX", "Asia/Jakarta"),
+    "JK": ("XIDX", "Asia/Jakarta"),
+    "JKT": ("XIDX", "Asia/Jakarta"),
+    "NYSE": ("XNYS", "America/New_York"),
+    "NASDAQ": ("XNYS", "America/New_York"),
+    "NYQ": ("XNYS", "America/New_York"),
+    "NMS": ("XNYS", "America/New_York"),
+    "US": ("XNYS", "America/New_York"),
+}
+
+
+def calendar_for(exchange_name):
+    """(kode exchange_calendars, timezone) atau None bila bursa tidak dikenal."""
+    return EXCHANGE_CALENDARS.get((exchange_name or "").upper())
+
+
 def session_status(stock, market_date, now=None):
     result = {
         "data_state": "unknown" if market_date else "unavailable",
@@ -34,17 +51,7 @@ def session_status(stock, market_date, now=None):
         "session_timezone": None,
         "expected_market_date": None,
     }
-    aliases = {
-        "IDX": ("XIDX", "Asia/Jakarta"),
-        "JK": ("XIDX", "Asia/Jakarta"),
-        "JKT": ("XIDX", "Asia/Jakarta"),
-        "NYSE": ("XNYS", "America/New_York"),
-        "NASDAQ": ("XNYS", "America/New_York"),
-        "NYQ": ("XNYS", "America/New_York"),
-        "NMS": ("XNYS", "America/New_York"),
-        "US": ("XNYS", "America/New_York"),
-    }
-    exchange = aliases.get((stock.exchange or "").upper())
+    exchange = calendar_for(stock.exchange)
     if not exchange:
         return result
     result["session_timezone"] = exchange[1]

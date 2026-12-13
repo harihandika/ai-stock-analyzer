@@ -6,4 +6,5 @@ from app.worker.product_worker import main
 from tests import browser_app  # noqa: F401 -- installs guarded fixture providers
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # Fixture data must stay as the smoke test seeded it.
+    asyncio.run(main(auto_sync=False))

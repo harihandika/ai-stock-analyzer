@@ -47,7 +47,9 @@ cek registrasi langsung login).
 - Legal: status izin OJK untuk label BUY berbayar, teks Syarat & Ketentuan dan Kebijakan Privasi (perlu ditulis/ditinjau konsultan hukum), dan persetujuan saat registrasi. Saat ini registrasi hanya menampilkan disclaimer bahwa aplikasi bukan nasihat investasi.
 - Lisensi data pasar komersial dan pilihan vendor.
 - Monetisasi: provider pembayaran, harga paket, landing page, panel admin.
-- Preload seluruh emiten IDX dan jadwal EOD otomatis (bergantung pada vendor data).
+- Preload *seluruh* emiten IDX dengan data berlisensi. Untuk pemakaian pribadi sudah ada: worker memperbarui harga
+  semua saham tersimpan setiap hari bursa (kalender BEI/NYSE), `scripts.sync_universe` mengisi 40 saham besar BEI,
+  dan `scripts.set_tier` menjadikan akun sendiri Premium. Lihat bagian "Pemakaian Pribadi" di README.
 - Memindahkan refresh token ke cookie httpOnly. Ini mengubah kontrak API dan alur login, jadi sebaiknya dikerjakan terpisah. CSP baru sudah mengurangi risiko XSS sementara.
 - Ekspor data pribadi (hak akses UU PDP), lockfile penuh (`uv lock`), dan upgrade `anthropic==0.29.0`.
 

@@ -3,22 +3,38 @@
 import argparse
 import asyncio
 import logging
+import time
 
+from app.core.config import settings
 from app.infrastructure.database import AsyncSessionLocal, engine
 from app.services.jobs import process_one
 
+# Antrean job dicek tiap 2 detik saat idle agar analisis yang diminta cepat dimulai.
+IDLE_SLEEP_SECONDS = 2
+# Saat tidak ada saham tertinggal, cek ulang jadwal pembaruan harian tiap menit saja.
+SYNC_CHECK_SECONDS = 60
 
-async def main(once=False):
+
+async def main(once=False, auto_sync=None):
+    auto_sync = settings.EOD_AUTO_SYNC if auto_sync is None else auto_sync
+    next_sync_check = 0.0
     try:
         while True:
             processed = await process_one(AsyncSessionLocal)
+            if not processed and auto_sync and time.monotonic() >= next_sync_check:
+                # Job pengguna didahulukan; pembaruan harian mengisi waktu luang.
+                from app.services.eod_sync import sync_next_due
+
+                processed = await sync_next_due(AsyncSessionLocal) is not None
+                if not processed:
+                    next_sync_check = time.monotonic() + SYNC_CHECK_SECONDS
             from app.services.alerts import evaluate_alerts
 
             async with AsyncSessionLocal() as db:
                 await evaluate_alerts(db)
             if once:
                 return
-            await asyncio.sleep(1 if processed else 5)
+            await asyncio.sleep(1 if processed else IDLE_SLEEP_SECONDS)
     finally:
         await engine.dispose()
 
@@ -26,6 +42,13 @@ async def main(once=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true")
+    parser.add_argument(
+        "--no-auto-sync",
+        action="store_true",
+        help="Jangan perbarui data harian otomatis (EOD_AUTO_SYNC).",
+    )
     args = parser.parse_args()
-    logging.basicConfig(level=logging.WARNING)
-    asyncio.run(main(args.once))
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
+    # Tampilkan progres pembaruan harian tanpa log INFO dari library pihak ketiga.
+    logging.getLogger("app").setLevel(logging.INFO)
+    asyncio.run(main(args.once, auto_sync=False if args.no_auto_sync else None))

@@ -70,7 +70,9 @@ def main():
         page.wait_for_url(re.compile(r".*/stock/BBCA.JK$"))
         print("PASS search company name + Enter resolves ticker")
         page.get_by_role("button", name="Analisis Ulang AI", exact=True).click()
-        expect(page.get_by_text("Skor model: 88%", exact=True)).to_be_visible()
+        # The result comes from a background job (worker poll + sync + analysis + UI poll),
+        # so it gets the same job-sized timeout as the completion check below.
+        expect(page.get_by_text("Skor model: 88%", exact=True)).to_be_visible(timeout=30000)
         expect(page.get_by_role("button", name="Analisis Ulang AI", exact=True)).to_be_enabled(
             timeout=30000
         )

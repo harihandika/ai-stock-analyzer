@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     EODHD_API_KEY: str = ""
     EOD_PUBLICATION_DELAY_MINUTES: int | None = Field(default=None, ge=0, le=1440)
     MARKET_CALENDAR_VERIFIED: bool = False
+    # Worker produk memperbarui harga saham tersimpan setiap hari setelah bursa tutup.
+    # Hanya data harga dan indikator; analisis AI tetap dijalankan manual.
+    EOD_AUTO_SYNC: bool = True
     CELERY_BROKER_URL: str = "redis://localhost:6379/1"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/2"
     SMTP_HOST: str = ""

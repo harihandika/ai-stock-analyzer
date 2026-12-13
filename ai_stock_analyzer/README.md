@@ -89,6 +89,46 @@ Buka aplikasi di browser: **http://localhost:3000**
 
 ---
 
+## 👤 Pemakaian Pribadi (sekali setup)
+
+Jalankan dari folder `ai_stock_analyzer` dengan venv aktif (di Windows Git Bash:
+`source .venv/Scripts/activate`). Backend, frontend, dan worker harus memakai `.env`
+yang sama.
+
+1. **Perbarui database** setelah menarik versi baru:
+   ```bash
+   alembic upgrade head
+   ```
+2. **Tambahkan ke `.env`** agar data diperbarui otomatis dan alert bisa terpicu
+   (lihat penjelasannya di `.env.example`):
+   ```
+   EOD_PUBLICATION_DELAY_MINUTES=120
+   MARKET_CALENDAR_VERIFIED=True
+   EOD_AUTO_SYNC=True
+   ```
+   Isi juga `ANTHROPIC_API_KEY` (atau `AI_PROVIDER=gemini` + `GEMINI_API_KEY`) untuk analisis AI.
+3. **Daftar akun** lewat aplikasi (http://localhost:3000/register), lalu jadikan akun Anda
+   Premium supaya analisis AI tidak dibatasi 3x/hari:
+   ```bash
+   python -m scripts.set_tier email@anda.com premium
+   ```
+4. **Isi daftar saham awal** (40 saham besar BEI, butuh beberapa menit). Bisa juga ticker pilihan
+   sendiri, misalnya `python -m scripts.sync_universe BBCA.JK GOTO.JK`:
+   ```bash
+   python -m scripts.sync_universe
+   ```
+5. **Biarkan worker berjalan** di terminal terpisah. Worker memproses analisis AI yang Anda
+   minta, mengevaluasi alert, dan memperbarui harga semua saham tersimpan setiap hari bursa
+   setelah penutupan (tanpa menjalankan AI, jadi tidak memakan biaya API):
+   ```bash
+   python -m app.worker.product_worker
+   ```
+
+Saham yang datanya Anda ambil lewat aplikasi (tombol **Ambil data** atau **Sinkronkan Data**) otomatis ikut
+diperbarui setiap hari.
+
+---
+
 ## 🧪 Menjalankan Unit & Integration Tests
 
 ```bash
