@@ -6,7 +6,13 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { DataStatus } from "@/components/stock/DataStatus";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient, errorMessage } from "@/services/api";
-import { Quote, Stock, formatPrice } from "@/services/market";
+import {
+  Quote,
+  Stock,
+  changeTone,
+  formatPercent,
+  formatPrice,
+} from "@/services/market";
 interface Pick {
   ticker: string;
   company_name: string;
@@ -14,6 +20,11 @@ interface Pick {
   confidence_score: number | null;
   analysis_date: string;
 }
+const pagerClass =
+  "border border-slate-600 rounded-lg px-4 py-2 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed";
+// Large, liquid IDX names commonly used as a starting point.
+const STARTER_TICKERS = ["BBCA.JK", "BBRI.JK", "BMRI.JK", "TLKM.JK", "ASII.JK"];
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
@@ -78,8 +89,8 @@ export default function DashboardPage() {
   }, [load]);
   return (
     <AppLayout>
-      <div className="max-w-7xl mx-auto space-y-6">
-        <header>
+      <div className="max-w-7xl mx-auto space-y-8 pb-12">
+        <header className="space-y-1">
           <h1 className="text-3xl font-bold">
             Selamat Datang, {user?.full_name?.split(" ")[0]}
           </h1>
@@ -88,7 +99,7 @@ export default function DashboardPage() {
           </p>
         </header>
         <button
-          className="underline"
+          className="text-sm text-sky-300 underline"
           onClick={() => {
             setLoading(true);
             void load();
@@ -160,9 +171,9 @@ export default function DashboardPage() {
             ))}
           </div>
           {!loading && !picks.length && (
-            <p>
-              Belum ada rekomendasi BUY yang cocok dengan revisi data terkini.
-              Periksa status pemuatan di atas jika ada kegagalan.
+            <p className="text-slate-300">
+              Belum ada rekomendasi BUY untuk data terbaru. Jalankan analisis AI
+              dari halaman detail saham untuk mengisinya.
             </p>
           )}
         </section>
@@ -178,10 +189,24 @@ export default function DashboardPage() {
                   <CardContent>
                     <h3 className="font-bold">{s.ticker}</h3>
                     <p>{s.company_name}</p>
-                    <p className="text-lg my-2">
+                    <p className="text-lg my-2 flex items-baseline gap-2">
                       {formatPrice(
                         quotes[s.ticker]?.current_price,
                         quotes[s.ticker]?.metadata.currency,
+                      )}
+                      {quotes[s.ticker]?.change_percent != null && (
+                        <span
+                          className={
+                            "text-sm " +
+                            changeTone(quotes[s.ticker]?.change_percent)
+                          }
+                        >
+                          {formatPercent(
+                            quotes[s.ticker]?.change_percent,
+                            2,
+                            true,
+                          )}
+                        </span>
                       )}
                     </p>
                     <DataStatus metadata={quotes[s.ticker]?.metadata} />
@@ -190,12 +215,58 @@ export default function DashboardPage() {
               </Link>
             ))}
           </div>
-          <nav aria-label="Halaman daftar saham" className="flex flex-wrap gap-3 items-center"><button className="border rounded p-2" disabled={loading || page === 1} onClick={() => {setLoading(true); setPage(v => v - 1);}}>Saham sebelumnya</button><span>Halaman {page} / {Math.max(1, Math.ceil((total || 0) / 6))}</span><button className="border rounded p-2" disabled={loading || page * 6 >= (total || 0)} onClick={() => {setLoading(true); setPage(v => v + 1);}}>Saham berikutnya</button><Link className="underline p-2" href="/research">Buka screener</Link></nav>
+          <nav
+            aria-label="Halaman daftar saham"
+            className="flex flex-wrap gap-3 items-center"
+          >
+            <button
+              className={pagerClass}
+              disabled={loading || page === 1}
+              onClick={() => {
+                setLoading(true);
+                setPage((v) => v - 1);
+              }}
+            >
+              Saham sebelumnya
+            </button>
+            <span className="text-sm text-slate-300">
+              Halaman {page} / {Math.max(1, Math.ceil((total || 0) / 6))}
+            </span>
+            <button
+              className={pagerClass}
+              disabled={loading || page * 6 >= (total || 0)}
+              onClick={() => {
+                setLoading(true);
+                setPage((v) => v + 1);
+              }}
+            >
+              Saham berikutnya
+            </button>
+            <Link className="text-sm text-sky-300 underline p-2" href="/research">
+              Buka screener
+            </Link>
+          </nav>
           {!loading && total === 0 && (
-            <p>
-              Belum ada saham tersimpan. Cari ticker lalu sinkronkan data pada
-              halaman detail.
-            </p>
+            <Card variant="glass">
+              <CardContent>
+                <p className="text-lg font-semibold">Mulai dari satu saham</p>
+                <p className="text-sm text-slate-300 mt-1">
+                  Ketik kode saham di kolom pencarian (mis. BBCA), atau pilih
+                  salah satu di bawah. Data harga diambil saat Anda membukanya.
+                </p>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  {STARTER_TICKERS.map((t) => (
+                    <Link
+                      key={t}
+                      className={pagerClass}
+                      href={"/stock/" + encodeURIComponent(t)}
+                    >
+                      {t.replace(".JK", "")}
+                    </Link>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           )}
         </section>
       </div>

@@ -46,7 +46,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               className={styles.passwordToggle}
               onClick={() => setShowPassword(!showPassword)}
               aria-label={
-                showPassword ? "Sembunyikan password" : "Tampilkan password"
+                showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
               }
               aria-pressed={showPassword}
             >

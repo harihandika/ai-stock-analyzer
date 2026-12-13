@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { login as apiLogin } from "@/api/auth";
@@ -8,6 +8,17 @@ import styles from "./login.module.css";
 import { LogIn } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/Input";
+import { safeNextPath } from "@/services/navigation";
+
+const noop = () => () => {};
+const emptyNotice = () => "";
+function noticeFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("deleted"))
+    return "Akun Anda dan seluruh data pribadinya telah dihapus.";
+  if (params.get("next")) return "Silakan masuk untuk melanjutkan.";
+  return "";
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,6 +27,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Read once from the URL on the client; the prerendered HTML has no notice.
+  const notice = useSyncExternalStore(noop, noticeFromUrl, emptyNotice);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,8 +40,7 @@ export default function LoginPage() {
       // Sinkronkan state AuthContext
       await contextLogin(data.access_token, data.refresh_token);
 
-      // Redirect to dashboard
-      router.push("/dashboard");
+      router.push(safeNextPath());
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -53,51 +65,62 @@ export default function LoginPage() {
           >
             <LogIn size={40} color="var(--accent-primary)" />
           </div>
-          <h1 className={styles.title}>Welcome Back</h1>
-          <p className={styles.subtitle}>Sign in to AI Stock Analyzer</p>
+          <h1 className={styles.title}>Selamat Datang Kembali</h1>
+          <p className={styles.subtitle}>Masuk ke AI Stock Analyzer</p>
         </div>
 
-        {error && <div className={styles.error}>{error}</div>}
+        {notice && !error && (
+          <p role="status" className="text-sm text-center text-slate-300 mb-4">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <div className={styles.error} role="alert">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.inputGroup}>
             <Input
-              label="Email Address"
+              label="Email"
               id="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="nama@email.com"
+              autoComplete="email"
               required
             />
           </div>
 
           <div className={styles.inputGroup}>
             <Input
-              label="Password"
+              label="Kata sandi"
               id="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
+              autoComplete="current-password"
               required
             />
           </div>
 
           <button type="submit" className={styles.button} disabled={loading}>
-            {loading ? "Authenticating..." : "Sign In"}
+            {loading ? "Memproses..." : "Masuk"}
           </button>
         </form>
 
         <div className={styles.footer}>
           <p>
             <Link className="inline-block p-2 underline" href="/reset-password">
-              Lupa password?
+              Lupa kata sandi?
             </Link>
           </p>
-          Don&apos;t have an account?{" "}
+          Belum punya akun?{" "}
           <Link href="/register" className={styles.link}>
-            Create one now
+            Daftar gratis
           </Link>
         </div>
       </div>

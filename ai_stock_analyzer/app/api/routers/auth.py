@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import case, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_active_user, get_db
@@ -37,6 +37,51 @@ from app.domain.schemas.auth import (
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+# Hash bcrypt valid untuk password acak; dipakai agar email tak terdaftar butuh waktu yang sama.
+_DUMMY_HASH = hash_password(uuid.uuid4().hex)
+
+
+def _locked(user: User, now: datetime) -> bool:
+    until = user.locked_until
+    if until is None:
+        return False
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=UTC)
+    return until > now
+
+
+def _lockout_error() -> HTTPException:
+    minutes = settings.LOGIN_LOCKOUT_MINUTES
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=(
+            "Terlalu banyak percobaan login yang gagal. Akun dikunci sementara; "
+            f"coba lagi dalam {minutes} menit atau gunakan Lupa password."
+        ),
+        headers={"Retry-After": str(minutes * 60)},
+    )
+
+
+async def _register_failed_login(db: AsyncSession, user_id, now: datetime) -> bool:
+    """Atomically count a failure; lock the account once the threshold is reached."""
+    reached = User.failed_login_attempts + 1 >= settings.LOGIN_MAX_FAILED_ATTEMPTS
+    lock_until = now + timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
+    await db.execute(
+        update(User)
+        .where(User.id == user_id)
+        .values(
+            failed_login_attempts=case((reached, 0), else_=User.failed_login_attempts + 1),
+            locked_until=case((reached, lock_until), else_=User.locked_until),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    locked_until = await db.scalar(select(User.locked_until).where(User.id == user_id))
+    if locked_until is None:
+        return False
+    if locked_until.tzinfo is None:
+        locked_until = locked_until.replace(tzinfo=UTC)
+    return locked_until > now
 
 
 @router.post(
@@ -106,9 +151,22 @@ async def login_for_access_token(
     # 1. Cari user berdasarkan email
     result = await db.execute(select(User).where(User.email == user_request.email))
     user = result.scalar_one_or_none()
+    now = datetime.now(UTC)
 
-    # 2. Verifikasi password (gunakan pesan error generik untuk keamanan)
+    # 2. Akun yang sedang dikunci tidak memeriksa password sama sekali, sehingga tebakan
+    #    lewat IP/header berbeda tetap tidak berguna selama masa kunci.
+    if user and _locked(user, now):
+        raise _lockout_error()
+
+    # 3. Verifikasi password (gunakan pesan error generik untuk keamanan)
+    if not user:
+        verify_password(user_request.password, _DUMMY_HASH)  # samakan waktu respons
     if not user or not verify_password(user_request.password, user.password_hash):
+        if user:
+            locked = await _register_failed_login(db, user.id, now)
+            await db.commit()  # get_db melakukan rollback saat exception
+            if locked:
+                raise _lockout_error()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email atau password salah.",
@@ -126,7 +184,7 @@ async def login_for_access_token(
     validated = await db.execute(
         update(User)
         .where(User.id == user.id, User.password_hash == user.password_hash)
-        .values(password_hash=user.password_hash)
+        .values(password_hash=user.password_hash, failed_login_attempts=0, locked_until=None)
         .execution_options(synchronize_session=False)
     )
     if not validated.rowcount:

@@ -4,13 +4,23 @@ import os
 
 sys.path.insert(0, os.path.abspath("."))
 
+from app.core.config import settings  # noqa: E402
+
+if settings.is_production:
+    raise SystemExit("Script seed/dev tidak boleh dijalankan pada APP_ENV=production.")
+
+import secrets  # noqa: E402
+
+# Never ship a guessable default: use SEED_PASSWORD or a random one printed once.
+SEED_PASSWORD = os.getenv("SEED_PASSWORD") or secrets.token_urlsafe(12)
+
 from app.infrastructure.database import AsyncSessionLocal
 from app.domain.models.models import User
 from app.core.security import hash_password
 
 async def create_user():
     email = "admin@test.com"
-    password = "password"
+    password = SEED_PASSWORD
     full_name = "Admin User"
     
     async with AsyncSessionLocal() as session:

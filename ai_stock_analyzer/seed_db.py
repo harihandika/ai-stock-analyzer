@@ -5,6 +5,16 @@ import sys
 # Tambahkan path agar bisa mengimpor module dari app/
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from app.core.config import settings  # noqa: E402
+
+if settings.is_production:
+    raise SystemExit("Script seed/dev tidak boleh dijalankan pada APP_ENV=production.")
+
+import secrets  # noqa: E402
+
+# Never ship a guessable default: use SEED_PASSWORD or a random one printed once.
+SEED_PASSWORD = os.getenv("SEED_PASSWORD") or secrets.token_urlsafe(12)
+
 from app.infrastructure.database import AsyncSessionLocal
 from app.domain.models.models import User, Stock, Watchlist
 from app.core.security import hash_password
@@ -20,16 +30,16 @@ async def seed():
             print("Creating dummy user...")
             user = User(
                 email="admin@example.com",
-                password_hash=hash_password("admin123"),
+                password_hash=hash_password(SEED_PASSWORD),
                 full_name="Admin AI Stock",
                 subscription_tier="premium"
             )
             session.add(user)
             await session.commit()
             await session.refresh(user)
-            print("User created: admin@example.com / admin123")
+            print(f"User created: admin@example.com / {SEED_PASSWORD}")
         else:
-            print("User already exists! (admin@example.com / admin123)")
+            print("User already exists: admin@example.com (password tidak diubah)")
             
         # 2. Buat Dummy Stocks
         stocks_data = [

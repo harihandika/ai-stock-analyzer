@@ -1,29 +1,29 @@
-# Gunakan base image Python 3.12 (karena versi ini sudah kita verifikasi bebas dari masalah kompilasi C++)
 FROM python:3.12-slim
 
-# Set working directory di dalam container
 WORKDIR /app
 
-# Set environment variables
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    APP_ENV=production \
+    DEBUG=False
 
-# Install dependency sistem yang mungkin dibutuhkan oleh library (misal build-essential jika diperlukan)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends gcc libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy file requirements terlebih dahulu (untuk memanfaatkan cache layer Docker)
 COPY requirements.txt .
-
-# Install dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy seluruh kode aplikasi
+# Code only: .dockerignore keeps .env, local databases and virtualenvs out of the image.
 COPY . .
 
-# Expose port yang akan digunakan FastAPI
+# Run as an unprivileged user.
+RUN useradd --create-home --uid 10001 app && chown -R app:app /app
+USER app
+
 EXPOSE 8000
 
-# Script entrypoint untuk menjalankan Uvicorn
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Only trust X-Forwarded-For from the reverse proxy that fronts this container; set
+# FORWARDED_ALLOW_IPS to that proxy's address (see docs/deployment_guide.md).
+ENV FORWARDED_ALLOW_IPS=127.0.0.1
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

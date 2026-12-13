@@ -130,6 +130,31 @@ paths:
                 $ref: '#/components/schemas/UserResponse'
       security:
       - OAuth2PasswordBearer: []
+    delete:
+      tags:
+      - Account
+      summary: Hapus akun dan seluruh data pribadi secara permanen
+      operationId: remove_account_api_v1_auth_me_delete
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDelete'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - OAuth2PasswordBearer: []
     patch:
       tags:
       - Account
@@ -1345,6 +1370,25 @@ paths:
                 title: Response Root  Get
 components:
   schemas:
+    AccountDelete:
+      properties:
+        password:
+          type: string
+          maxLength: 72
+          minLength: 1
+          title: Password
+        confirmation:
+          type: string
+          enum:
+          - HAPUS
+          const: HAPUS
+          title: Confirmation
+      additionalProperties: false
+      type: object
+      required:
+      - password
+      - confirmation
+      title: AccountDelete
     AlertCreate:
       properties:
         ticker:

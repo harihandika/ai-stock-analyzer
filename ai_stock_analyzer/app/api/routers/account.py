@@ -1,5 +1,6 @@
 import secrets
 from datetime import timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import EmailStr, Field
@@ -13,6 +14,7 @@ from app.domain.models.models import PasswordReset, RefreshToken, User
 from app.domain.schemas.auth import UserResponse
 from app.domain.schemas.product import StrictInput
 from app.infrastructure.email import send_password_reset
+from app.services.account_deletion import delete_account
 from app.services.market_metadata import utcnow
 from app.services.quota import snapshot
 
@@ -27,6 +29,11 @@ class ProfileUpdate(StrictInput):
 class PasswordChange(StrictInput):
     current_password: str = Field(min_length=1, max_length=72)
     new_password: str = Field(min_length=8, max_length=72)
+
+
+class AccountDelete(StrictInput):
+    password: str = Field(min_length=1, max_length=72)
+    confirmation: Literal["HAPUS"]
 
 
 class ResetRequest(StrictInput):
@@ -47,6 +54,21 @@ async def update_profile(
         raise HTTPException(422, "Nama minimal dua karakter.")
     await db.commit()
     return UserResponse.model_validate(user).model_copy(update=snapshot(user))
+
+
+@router.delete("/me", summary="Hapus akun dan seluruh data pribadi secara permanen")
+@limiter.limit("5/hour", key_func=get_user_id_or_ip)
+async def remove_account(
+    request: Request,
+    data: AccountDelete,
+    db=Depends(get_db),
+    user=Depends(get_current_active_user),
+):
+    if not verify_password(data.password, user.password_hash):
+        raise HTTPException(400, "Kata sandi tidak sesuai.")
+    await delete_account(db, user.id)
+    await db.commit()
+    return {"message": "Akun dan seluruh data pribadi Anda telah dihapus permanen."}
 
 
 async def revoke_all(db, user_id):
@@ -71,7 +93,11 @@ async def change_password(
     result = await db.execute(
         update(User)
         .where(User.id == user.id, User.password_hash == user.password_hash)
-        .values(password_hash=hash_password(data.new_password))
+        .values(
+            password_hash=hash_password(data.new_password),
+            failed_login_attempts=0,
+            locked_until=None,
+        )
         .execution_options(synchronize_session=False)
     )
     if not result.rowcount:
@@ -137,7 +163,11 @@ async def confirm_reset(request: Request, data: ResetConfirm, db=Depends(get_db)
     await db.execute(
         update(User)
         .where(User.id == reset.user_id, User.is_active.is_(True))
-        .values(password_hash=hash_password(data.new_password))
+        .values(
+            password_hash=hash_password(data.new_password),
+            failed_login_attempts=0,
+            locked_until=None,
+        )
     )
     await revoke_all(db, reset.user_id)
     await db.commit()

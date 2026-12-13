@@ -10,6 +10,12 @@ import {
   LineSeries,
 } from "lightweight-charts";
 import clsx from "clsx";
+import { formatNumber } from "@/services/market";
+
+const compactVolume = new Intl.NumberFormat("id-ID", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 export interface ChartData {
   time: string; // 'YYYY-MM-DD'
@@ -56,6 +62,11 @@ export function StockChart({ data, width = 0, height = 400 }: StockChartProps) {
     const currentWidth = width || chartContainerRef.current.clientWidth;
 
     const commonOptions = {
+      localization: {
+        locale: "id-ID",
+        priceFormatter: (price: number) =>
+          price.toLocaleString("id-ID", { maximumFractionDigits: 2 }),
+      },
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: "#94a3b8",
@@ -318,7 +329,7 @@ export function StockChart({ data, width = 0, height = 400 }: StockChartProps) {
                     : "text-rose-400",
                 )}
               >
-                {legendData.open.toLocaleString()}
+                {legendData.open.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
               </span>
             </span>
             <span>
@@ -330,7 +341,7 @@ export function StockChart({ data, width = 0, height = 400 }: StockChartProps) {
                     : "text-rose-400",
                 )}
               >
-                {legendData.high.toLocaleString()}
+                {legendData.high.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
               </span>
             </span>
             <span>
@@ -342,7 +353,7 @@ export function StockChart({ data, width = 0, height = 400 }: StockChartProps) {
                     : "text-rose-400",
                 )}
               >
-                {legendData.low.toLocaleString()}
+                {legendData.low.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
               </span>
             </span>
             <span>
@@ -354,14 +365,14 @@ export function StockChart({ data, width = 0, height = 400 }: StockChartProps) {
                     : "text-rose-400",
                 )}
               >
-                {legendData.close.toLocaleString()}
+                {legendData.close.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
               </span>
             </span>
             {legendData.volume != null && (
               <span>
                 V:{" "}
                 <span className="text-slate-300">
-                  {(legendData.volume / 1000).toFixed(1)}k
+                  {compactVolume.format(legendData.volume)}
                 </span>
               </span>
             )}
@@ -369,27 +380,27 @@ export function StockChart({ data, width = 0, height = 400 }: StockChartProps) {
           <div className="flex gap-3 font-medium">
             {legendData.ema20 != null && (
               <span className="text-yellow-500">
-                EMA(20): {legendData.ema20.toFixed(2)}
+                EMA(20): {formatNumber(legendData.ema20, 2)}
               </span>
             )}
             {legendData.ema50 != null && (
               <span className="text-blue-500">
-                EMA(50): {legendData.ema50.toFixed(2)}
+                EMA(50): {formatNumber(legendData.ema50, 2)}
               </span>
             )}
             {legendData.ema200 != null && (
               <span className="text-red-500">
-                EMA(200): {legendData.ema200.toFixed(2)}
+                EMA(200): {formatNumber(legendData.ema200, 2)}
               </span>
             )}
             {legendData.rsi != null && (
               <span className="text-purple-400 ml-2">
-                RSI: {legendData.rsi.toFixed(2)}
+                RSI: {formatNumber(legendData.rsi, 2)}
               </span>
             )}
             {legendData.macd != null && (
               <span className="text-sky-400">
-                MACD: {legendData.macd.toFixed(2)}
+                MACD: {formatNumber(legendData.macd, 2)}
               </span>
             )}
           </div>

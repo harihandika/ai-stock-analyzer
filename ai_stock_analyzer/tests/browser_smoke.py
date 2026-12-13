@@ -31,24 +31,31 @@ def main():
             else None,
         )
         page.goto(BASE + "/register", wait_until="domcontentloaded")
-        page.get_by_label("Full Name").fill("Browser Tester")
-        page.get_by_label("Email Address").fill(email)
-        page.get_by_label("Password", exact=True).fill(password)
-        page.get_by_role("button", name="Sign Up", exact=True).click()
-        page.wait_for_url(re.compile(r".*/login$"))
-        page.get_by_label("Email Address").fill(email)
-        page.get_by_label("Password", exact=True).fill(password)
-        page.get_by_label("Email Address").focus()
+        page.get_by_label("Nama lengkap").fill("Browser Tester")
+        page.get_by_label("Email", exact=True).fill(email)
+        page.get_by_label("Kata sandi", exact=True).fill(password)
+        page.get_by_role("button", name="Daftar", exact=True).click()
+        # Registration signs the new account in directly.
+        page.wait_for_url(re.compile(r".*/dashboard(\?.*)?$"))
+        expect(page.get_by_role("heading", name="Selamat Datang, Browser")).to_be_visible()
+        print("PASS registration signs in without re-entering credentials")
+        context.clear_cookies()
+        page.goto(BASE + "/login", wait_until="domcontentloaded")
+        page.get_by_label("Email", exact=True).fill(email)
+        page.get_by_label("Kata sandi", exact=True).fill(password)
+        page.get_by_label("Email", exact=True).focus()
         page.keyboard.press("Tab")
-        expect(page.get_by_label("Password", exact=True)).to_be_focused()
+        expect(page.get_by_label("Kata sandi", exact=True)).to_be_focused()
         page.keyboard.press("Tab")
-        expect(page.get_by_role("button", name="Tampilkan password", exact=True)).to_be_focused()
+        expect(
+            page.get_by_role("button", name="Tampilkan kata sandi", exact=True)
+        ).to_be_focused()
         page.keyboard.press("Space")
-        expect(page.get_by_label("Password", exact=True)).to_have_attribute("type", "text")
+        expect(page.get_by_label("Kata sandi", exact=True)).to_have_attribute("type", "text")
         page.keyboard.press("Space")
-        expect(page.get_by_label("Password", exact=True)).to_have_attribute("type", "password")
+        expect(page.get_by_label("Kata sandi", exact=True)).to_have_attribute("type", "password")
         print("PASS keyboard labels, password toggle and tab order")
-        page.get_by_role("button", name="Sign In", exact=True).click()
+        page.get_by_role("button", name="Masuk", exact=True).click()
         page.wait_for_url(re.compile(r".*/dashboard$"))
         expect(page.get_by_role("heading", name="Selamat Datang, Browser")).to_be_visible()
         print("PASS register/login JSON and same-origin API")
@@ -86,14 +93,14 @@ def main():
         page.get_by_role("button", name="Tambah Watchlist", exact=True).click()
         expect(page.get_by_text("Saham ditambahkan ke watchlist.", exact=True)).to_be_visible()
         page.get_by_role("link", name="Backtest teknikal", exact=True).click()
-        page.get_by_label("Target Profit (%)", exact=True).fill("10")
-        page.get_by_label("Stop Loss (%)", exact=True).fill("5")
-        page.get_by_role("button", name="Run Backtest", exact=True).click()
+        page.get_by_label("Target profit (%)", exact=True).fill("10")
+        page.get_by_label("Stop loss (%)", exact=True).fill("5")
+        page.get_by_role("button", name="Jalankan Backtest", exact=True).click()
         expect(
             page.get_by_text("Parameter efektif: target 10% · stop 5%.", exact=True)
         ).to_be_visible()
-        expect(page.get_by_text("Max Drawdown", exact=True)).to_be_visible()
-        expect(page.get_by_text("Trade History", exact=True)).to_be_visible()
+        expect(page.get_by_text("Drawdown maksimum", exact=True)).to_be_visible()
+        expect(page.get_by_text("Riwayat transaksi", exact=True)).to_be_visible()
         print("PASS backtest effective parameters, statistics and trades render")
         page.get_by_role("link", name="Watchlist", exact=True).click()
         expect(page.get_by_role("link", name="BBCA.JK", exact=True)).to_be_visible()
@@ -169,7 +176,7 @@ def main():
         assert len(refreshes) - before == 1, "Concurrent 401 must share one refresh"
         print("PASS concurrent 401 refresh, no request queue hang")
         tokens = {c["name"]: c["value"] for c in context.cookies()}
-        page.get_by_role("button", name="Sign Out", exact=True).click()
+        page.get_by_role("button", name="Keluar", exact=True).click()
         page.wait_for_url(re.compile(r".*/login$"))
         assert (
             context.request.post(
@@ -185,9 +192,9 @@ def main():
             == 401
         )
         print("PASS logout revokes refresh and access session")
-        page.get_by_label("Email Address").fill(email)
-        page.get_by_label("Password", exact=True).fill(password)
-        page.get_by_role("button", name="Sign In", exact=True).click()
+        page.get_by_label("Email", exact=True).fill(email)
+        page.get_by_label("Kata sandi", exact=True).fill(password)
+        page.get_by_role("button", name="Masuk", exact=True).click()
         page.wait_for_url(re.compile(r".*/dashboard$"))
         page.route(
             "**/stocks/BBCA.JK/analysis/latest",
@@ -211,10 +218,11 @@ def main():
         print("PASS partial API/provider failures keep genuine chart and expose error")
         page.goto(BASE + "/stock/MISSING.JK", wait_until="domcontentloaded")
         expect(
-            page.get_by_text(
-                "Data historis belum tersedia. Sinkronkan data untuk memulai.", exact=True
-            )
+            page.get_by_text("Data MISSING.JK belum tersedia di aplikasi", exact=True)
         ).to_be_visible()
+        # A ticker that was never fetched is an empty state, not an error banner.
+        assert "Pembaruan belum berhasil" not in page.locator("body").inner_text()
+        expect(page.get_by_role("button", name="Analisis Ulang AI", exact=True)).to_be_disabled()
         assert page.locator("canvas").count() == 0
         assert "88%" not in page.locator("body").inner_text()
         print("PASS missing data never creates chart or investment signal")
@@ -245,9 +253,7 @@ def main():
         page.screenshot(path=str(OUTPUT / "stock-390x844.png"), full_page=True)
         page.goto(BASE + "/stock/INVALIDXYZ", wait_until="domcontentloaded")
         expect(
-            page.get_by_text(
-                "Data historis belum tersedia. Sinkronkan data untuk memulai.", exact=True
-            )
+            page.get_by_text("Data INVALIDXYZ belum tersedia di aplikasi", exact=True)
         ).to_be_visible()
         assert page.locator("canvas").count() == 0
         assert "88%" not in page.locator("body").inner_text()

@@ -13,6 +13,50 @@ Secara teknis aplikasi ini sudah matang: test lulus, data antar-user terisolasi,
 
 Di luar itu, nilai jual produknya masih tipis. AI hanya membaca indikator teknikal, tidak ada sinyal SELL atau target harga, dan belum ada rekam jejak performa AI. Saat ini produknya sulit bersaing dengan platform gratis yang sudah populer di Indonesia.
 
+## Status perbaikan (branch `claude/audit-kesiapan-pasar`)
+
+Setelah audit, temuan yang bisa diselesaikan lewat kode sudah diperbaiki. Hasil
+verifikasi setelah perbaikan: suite backend **122 lulus** (107 lama + 15 baru),
+lint dan build frontend lulus, dan smoke browser repo **20/20 lulus** (ditambah
+cek registrasi langsung login).
+
+**Sudah diperbaiki**
+
+| Temuan | Perbaikan |
+|---|---|
+| Brute-force login lewat `X-Forwarded-For` palsu | Kunci akun sementara setelah 5 login gagal selama 15 menit, tidak bergantung IP. Email tak terdaftar tetap mendapat 401 generik dengan waktu respons setara (bcrypt dummy). Reset dan ganti password membuka kunci. Migrasi `r3_security`. |
+| Limiter di memori, IP klien bisa dipalsukan | `RATE_LIMIT_STORAGE_URI` (Redis di produksi). Docker menjalankan `--proxy-headers` dengan `FORWARDED_ALLOW_IPS=127.0.0.1`. Syarat reverse proxy dan cara mengujinya ada di `deployment_guide.md` bagian 0. |
+| Hash password dan email di log | `DEBUG` default `False`; log SQL hanya lewat `DB_ECHO`. Logger aiosqlite dan asyncio dibungkam. |
+| Konfigurasi produksi tidak dijaga | Dengan `APP_ENV=production` aplikasi menolak start bila `SECRET_KEY` lemah/contoh, `DEBUG`/`DB_ECHO` aktif, database SQLite, limiter `memory://`, atau CORS bukan https. `/docs` mati di produksi, `/health` tidak lagi menyebut environment. |
+| Tidak ada header keamanan | Frontend: CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS; `X-Powered-By` dihapus. Backend: nosniff, X-Frame-Options, Referrer-Policy, HSTS di produksi. |
+| Docker membawa rahasia, jalan sebagai root | `.dockerignore` (tanpa `.env`, `.venv`, database, tests) dan user non-root. |
+| Akun premium bawaan `admin123`/`password` | `seed_db.py` dan `create_test_user.py` menolak jalan di produksi dan memakai password acak atau `SEED_PASSWORD`. `reset_password.py` kini meminta email dan password lewat prompt; email dan password yang tertanam di skrip dihapus. |
+| UU PDP: tidak ada hapus akun | `DELETE /auth/me` dengan konfirmasi password dan kata `HAPUS`, plus UI di Pengaturan. Menghapus watchlist, alert, filter tersimpan, rencana, backtest, job, sesi, dan token reset; analisis bersama tetap ada tanpa nama penggunanya. |
+| Proteksi route tidak lengkap; `middleware.ts` deprecated | Diganti `proxy.ts` (Next 16) yang juga melindungi `/research` dan `/settings`, dan kembali ke halaman asal setelah login (`?next=`, hanya path relatif). |
+| Bahasa campur, copy teknis | Login, registrasi, sidebar, backtest, riset, pengaturan, dan status job dalam Bahasa Indonesia. Kode pola SMC diberi nama yang mudah dibaca; hash revisi dipendekkan; status keterkinian diringkas jadi satu baris + "Detail data". |
+| Format angka | Harga IDR tanpa desimal, pemisah ribuan id-ID (termasuk grafik dan volume), persentase bertanda dan berwarna hijau/merah. |
+| Registrasi tidak langsung login | Setelah daftar langsung masuk ke dashboard. |
+| Saham belum disinkron tampil sebagai error merah | Empty state "Data X belum tersedia di aplikasi" dengan satu tombol "Ambil data sekarang"; tombol AI dinonaktifkan sampai data ada. |
+| Kuota habis tanpa penjelasan | Banner kuota habis dengan waktu reset (WIB) dan tautan ke perbandingan paket. Halaman Pengaturan salah menghitung kuota (memakai field lama dan angka 3 tetap); sudah diperbaiki. |
+| Dashboard kosong untuk user baru, pencarian "bbca" | Empty state dengan daftar saham awal (BBCA, BBRI, BMRI, TLKM, ASII). Pencarian kode 4 huruf menawarkan `KODE.JK` (BEI) dan `KODE` (AS). |
+| Styling tidak rapi | Penyebab utamanya: reset CSS global di luar `@layer` mengalahkan semua utility Tailwind v4 (padding, margin, warna tautan tidak berlaku). Reset dipindah ke `@layer base`; pagination, ikon sidebar, dan padding kartu dirapikan. |
+| Dependensi tidak di-pin | `pandas`, `numpy`, `scipy`, `pandas-ta`, `slowapi` di-pin ke versi yang lulus test. |
+
+**Belum diperbaiki karena butuh keputusan Anda**
+
+- Legal: status izin OJK untuk label BUY berbayar, teks Syarat & Ketentuan dan Kebijakan Privasi (perlu ditulis/ditinjau konsultan hukum), dan persetujuan saat registrasi. Saat ini registrasi hanya menampilkan disclaimer bahwa aplikasi bukan nasihat investasi.
+- Lisensi data pasar komersial dan pilihan vendor.
+- Monetisasi: provider pembayaran, harga paket, landing page, panel admin.
+- Preload seluruh emiten IDX dan jadwal EOD otomatis (bergantung pada vendor data).
+- Memindahkan refresh token ke cookie httpOnly. Ini mengubah kontrak API dan alur login, jadi sebaiknya dikerjakan terpisah. CSP baru sudah mengurangi risiko XSS sementara.
+- Ekspor data pribadi (hak akses UU PDP), lockfile penuh (`uv lock`), dan upgrade `anthropic==0.29.0`.
+
+**Belum dikerjakan (teknis, untuk tahap berikutnya)**
+
+- Pipeline deploy: `ai_stock_analyzer/.github/workflows/deploy.yml` masih di folder bersarang sehingga tidak dijalankan GitHub; backup database dan monitoring error belum ada.
+- `celery_broker.sqlite` masih ter-commit dan jalur Celery lama masih berdampingan dengan worker produk.
+- Dashboard masih memanggil `/price` per saham (N+1), uji beban, dan tur onboarding.
+
 ## Cara pengujian dan batasannya
 
 | Pemeriksaan | Hasil |

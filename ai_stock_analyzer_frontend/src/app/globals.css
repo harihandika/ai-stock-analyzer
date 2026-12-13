@@ -18,76 +18,81 @@
   --success-color: #10b981;
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
+/* Element defaults live in the base layer. Unlayered rules would beat every Tailwind
+   utility (Tailwind v4 emits utilities inside @layer), which silently disabled all
+   p-*, m-*, space-* and text colour classes on links. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+  }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-  background-color: var(--bg-dark);
-  color: var(--text-main);
-  font-family:
-    "Outfit",
-    -apple-system,
-    BlinkMacSystemFont,
-    Segoe UI,
-    Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
-    Fira Sans,
-    Droid Sans,
-    Helvetica Neue,
-    sans-serif;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
+  html,
+  body {
+    max-width: 100vw;
+    overflow-x: hidden;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family:
+      "Outfit",
+      -apple-system,
+      BlinkMacSystemFont,
+      Segoe UI,
+      Roboto,
+      Oxygen,
+      Ubuntu,
+      Cantarell,
+      Fira Sans,
+      Droid Sans,
+      Helvetica Neue,
+      sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
 
-a {
-  color: var(--accent-secondary);
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
+  a {
+    color: var(--accent-secondary);
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
 
-a:hover {
-  color: var(--accent-primary);
-}
+  a:hover {
+    color: var(--accent-primary);
+  }
 
-/* Base Form Elements */
-input,
-button {
-  font-family: inherit;
-}
+  /* Base Form Elements */
+  input,
+  button {
+    font-family: inherit;
+  }
 
-button,
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-select,
-a[role="button"] {
-  min-height: 44px;
-}
-button {
-  min-width: 44px;
-}
-input[type="checkbox"],
-input[type="radio"] {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-}
-:is(button, a, input, select, textarea):focus-visible {
-  outline: 3px solid #38bdf8;
-  outline-offset: 3px;
-}
-label:has(input[type="checkbox"]),
-label:has(input[type="radio"]) {
-  min-height: 44px;
-}
-main {
-  min-width: 0;
+  button,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  a[role="button"] {
+    min-height: 44px;
+  }
+  button {
+    min-width: 44px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+  :is(button, a, input, select, textarea):focus-visible {
+    outline: 3px solid #38bdf8;
+    outline-offset: 3px;
+  }
+  label:has(input[type="checkbox"]),
+  label:has(input[type="radio"]) {
+    min-height: 44px;
+  }
+  main {
+    min-width: 0;
+  }
 }
 
 .glass-panel {

@@ -28,5 +28,9 @@ def setup_logging():
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
+    logging.getLogger("aiosqlite").setLevel(logging.WARNING)
+    logging.getLogger("asyncio").setLevel(logging.WARNING)
+    if not settings.DB_ECHO:
+        logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
     return logger

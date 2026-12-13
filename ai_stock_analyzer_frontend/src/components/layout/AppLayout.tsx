@@ -13,12 +13,29 @@ import {
   Bell,
   User as UserIcon,
   Menu,
+  BookOpen,
 } from "lucide-react";
 import Link from "next/link";
 import clsx from "clsx";
 import { apiClient, errorMessage } from "@/services/api";
 import { Stock } from "@/services/market";
 import styles from "./layout.module.css";
+
+/**
+ * Tickers not yet stored can still be opened and synced. Indonesian users usually type the
+ * four-letter IDX code without the provider suffix, so offer CODE.JK first.
+ */
+function tickerSuggestions(query: string): [string, string][] {
+  const q = query.trim().toUpperCase();
+  if (!/^[A-Z0-9^][A-Z0-9.^=-]{0,19}$/.test(q)) return [];
+  if (q.endsWith(".JK")) return [[q, "Bursa Efek Indonesia"]];
+  if (/^[A-Z]{4}$/.test(q))
+    return [
+      [q + ".JK", "Bursa Efek Indonesia"],
+      [q, "bursa AS"],
+    ];
+  return [[q, q.includes(".") ? "bursa lain" : "bursa AS"]];
+}
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -135,7 +152,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           justifyContent: "center",
         }}
       >
-        Loading...
+        Memuat...
       </div>
     );
   }
@@ -156,7 +173,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const navItems = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Watchlist", href: "/watchlist", icon: Star },
-    { name: "Settings", href: "/settings", icon: Settings },
+    { name: "Pengaturan", href: "/settings", icon: Settings },
   ];
 
   return (
@@ -199,6 +216,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 pathname.startsWith("/guide") && styles.navItemActive,
               )}
             >
+              <BookOpen className={styles.navIcon} />
               Panduan dan glosarium
             </span>
           </Link>
@@ -227,12 +245,16 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
             <div className={styles.userDetails}>
               <p className={styles.userName}>{user?.full_name}</p>
-              <p className={styles.userTier}>{user?.subscription_tier} Tier</p>
+              <p className={styles.userTier}>
+                {user?.subscription_tier === "premium"
+                  ? "Paket Premium"
+                  : "Paket Gratis"}
+              </p>
             </div>
           </div>
           <button onClick={logout} className={styles.signOutBtn}>
             <LogOut width={16} height={16} />
-            Sign Out
+            Keluar
           </button>
         </div>
       </aside>
@@ -257,7 +279,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               <Search className={styles.searchIcon} />
               <input
                 type="text"
-                placeholder="Cari Ticker atau Nama Perusahaan..."
+                placeholder="Cari kode saham atau nama, mis. BBCA"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -345,22 +367,21 @@ export function AppLayout({ children }: AppLayoutProps) {
                     </div>
                   )}
                   {!searchResults.length &&
-                    /^[A-Za-z0-9^][A-Za-z0-9.^=-]{0,19}$/.test(searchQuery) && (
+                    !isSearching &&
+                    tickerSuggestions(searchQuery).map(([ticker, label]) => (
                       <button
+                        key={ticker}
                         type="button"
                         className={styles.dropdownItem}
                         onClick={() => {
                           setIsSearchOpen(false);
-                          router.push(
-                            "/stock/" +
-                              encodeURIComponent(searchQuery.toUpperCase()),
-                          );
+                          setSearchQuery("");
+                          router.push("/stock/" + encodeURIComponent(ticker));
                         }}
                       >
-                        Buka ticker untuk sinkronisasi:{" "}
-                        {searchQuery.toUpperCase()}
+                        Ambil data {ticker} · {label}
                       </button>
-                    )}
+                    ))}
                 </div>
               )}
             </form>
@@ -382,7 +403,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               </button>
               {isNotificationsOpen && (
                 <div className={styles.dropdown} style={{ minWidth: "250px" }}>
-                  <div className={styles.dropdownHeader}>Notifications</div>
+                  <div className={styles.dropdownHeader}>Notifikasi</div>
                   <div
                     className={styles.dropdownItem}
                     style={{
@@ -457,7 +478,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                         gap: "8px",
                       }}
                     >
-                      <LogOut size={16} /> Sign Out
+                      <LogOut size={16} /> Keluar
                     </span>
                   </button>
                 </div>

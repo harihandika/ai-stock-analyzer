@@ -44,8 +44,11 @@ def test_schema_upgrade_preserves_user_and_watchlist(tmp_path, monkeypatch, lega
     assert "analysis_requests" in inspector.get_table_names()
     assert "analysis_quota_reserved" in {c["name"] for c in inspector.get_columns("users")}
     assert "provenance" in {c["name"] for c in inspector.get_columns("ai_analyses")}
+    assert {"failed_login_attempts", "locked_until"} <= {
+        c["name"] for c in inspector.get_columns("users")
+    }
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "r2_product"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "r3_security"
         if legacy:
             assert connection.scalar(text("SELECT analysis_quota_used FROM users")) == 2
             assert connection.scalar(text("SELECT notes FROM watchlists")) == "Keep this note"

@@ -31,5 +31,10 @@
 
 .cardContent {
   padding: 24px;
+}
+
+/* Tanpa CardHeader, konten tetap butuh padding atas agar teks tidak
+   menempel di tepi kartu. */
+.cardHeader + .cardContent {
   padding-top: 0;
 }

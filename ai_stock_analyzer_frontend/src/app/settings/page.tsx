@@ -43,7 +43,8 @@ export default function SettingsPage() {
 
   const handleLogout = () => signOut();
 
-  const maxQuota = user?.quota_limit == null ? "Unlimited" : user.quota_limit;
+  const unlimited = user?.quota_limit == null;
+  const exhausted = !unlimited && (user?.quota_remaining ?? 0) <= 0;
 
   return (
     <AppLayout>
@@ -81,7 +82,7 @@ export default function SettingsPage() {
                         : "bg-gray-700 text-gray-300"
                     }`}
                   >
-                    {user.subscription_tier.toUpperCase()}
+                    {user.subscription_tier === "premium" ? "Premium" : "Gratis"}
                   </span>
                 </div>
                 <div>
@@ -106,27 +107,24 @@ export default function SettingsPage() {
                   <p className="text-3xl font-bold">
                     <span
                       className={
-                        user.analysis_quota_used >= (maxQuota as number) &&
-                        maxQuota !== "Unlimited"
-                          ? "text-red-500"
-                          : "text-primary-500"
+                        exhausted ? "text-red-500" : "text-primary-500"
                       }
                     >
                       {user.quota_used}
                     </span>
                     <span className="text-gray-500 text-xl font-normal">
                       {" "}
-                      / {maxQuota}
+                      / {unlimited ? "Tidak terbatas" : user.quota_limit}
                     </span>
                   </p>
                 </div>
-                {maxQuota !== "Unlimited" && (
+                {!unlimited && (
                   <div className="w-1/2">
                     <div className="h-4 w-full bg-dark-700 rounded-full overflow-hidden">
                       <div
-                        className={`h-full ${user.analysis_quota_used >= 3 ? "bg-red-500" : "bg-primary-500"}`}
+                        className={`h-full ${exhausted ? "bg-red-500" : "bg-primary-500"}`}
                         style={{
-                          width: `${Math.min((user.quota_used / Number(maxQuota)) * 100, 100)}%`,
+                          width: `${Math.min((user.quota_used / Number(user.quota_limit)) * 100, 100)}%`,
                         }}
                       ></div>
                     </div>

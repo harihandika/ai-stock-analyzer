@@ -53,10 +53,41 @@ export function formatPrice(
     return (
       Number(value).toLocaleString("id-ID") + " (mata uang belum terverifikasi)"
     );
+  // IDX quotes trade in whole rupiah; adjusted history can be fractional, so round for display.
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency,
     minimumFractionDigits: currency === "IDR" ? 0 : 2,
-    maximumFractionDigits: 4,
+    maximumFractionDigits: currency === "IDR" ? 0 : 4,
   }).format(Number(value));
+}
+
+/** Plain number in Indonesian notation (1.234,56). */
+export function formatNumber(
+  value: number | string | null | undefined,
+  digits = 2,
+) {
+  if (value == null || !Number.isFinite(Number(value))) return "Belum tersedia";
+  return Number(value).toLocaleString("id-ID", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+/** Percentage with Indonesian decimals; signed adds an explicit + for gains. */
+export function formatPercent(
+  value: number | string | null | undefined,
+  digits = 2,
+  signed = false,
+) {
+  if (value == null || !Number.isFinite(Number(value))) return "Belum tersedia";
+  const n = Number(value);
+  return (signed && n > 0 ? "+" : "") + formatNumber(n, digits) + "%";
+}
+
+/** Text colour for a price change: green up, red down, neutral otherwise. */
+export function changeTone(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value === 0)
+    return "text-slate-300";
+  return value > 0 ? "text-emerald-400" : "text-rose-400";
 }

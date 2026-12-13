@@ -6,8 +6,15 @@ Menggunakan Pydantic Settings untuk membaca environment variables dari file .env
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Placeholder values shipped in templates/docs; never acceptable outside development.
+_INSECURE_SECRET_KEYS = {
+    "your_super_secret_key_change_this_in_production",
+    "changeme",
+    "secret",
+}
 
 
 class Settings(BaseSettings):
@@ -22,8 +29,13 @@ class Settings(BaseSettings):
 
     # ----- Application -----
     APP_NAME: str = "AI Stock Analyzer"
-    APP_ENV: str = "development"
-    DEBUG: bool = True
+    APP_ENV: Literal["development", "staging", "production"] = "development"
+    # DEBUG only raises log verbosity; SQL echo is controlled separately by DB_ECHO because
+    # echoed statements contain e-mail addresses and password hashes.
+    DEBUG: bool = False
+    DB_ECHO: bool = False
+    # Swagger/ReDoc/OpenAPI are disabled in production unless explicitly enabled.
+    ENABLE_API_DOCS: bool | None = None
 
     # ----- Database (PostgreSQL) -----
     DATABASE_URL: str
@@ -34,6 +46,12 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 jam
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # ----- Brute-force protection -----
+    LOGIN_MAX_FAILED_ATTEMPTS: int = Field(default=5, ge=1, le=100)
+    LOGIN_LOCKOUT_MINUTES: int = Field(default=15, ge=1, le=1440)
+    # slowapi/limits storage. Use redis://... in production so limits are shared by all workers.
+    RATE_LIMIT_STORAGE_URI: str = "memory://"
 
     # ----- Anthropic AI -----
     AI_PROVIDER: Literal["anthropic", "gemini"] = "anthropic"
@@ -69,6 +87,35 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         """Parse string CORS origins menjadi list."""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
+
+    @property
+    def is_production(self) -> bool:
+        return self.APP_ENV == "production"
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        if self.ENABLE_API_DOCS is not None:
+            return self.ENABLE_API_DOCS
+        return not self.is_production
+
+    @model_validator(mode="after")
+    def _refuse_insecure_production(self) -> "Settings":
+        if not self.is_production:
+            return self
+        problems = []
+        if len(self.SECRET_KEY) < 32 or self.SECRET_KEY.lower() in _INSECURE_SECRET_KEYS:
+            problems.append("SECRET_KEY harus acak dan minimal 32 karakter")
+        if self.DEBUG or self.DB_ECHO:
+            problems.append("DEBUG dan DB_ECHO harus False")
+        if "sqlite" in self.DATABASE_URL:
+            problems.append("DATABASE_URL produksi tidak boleh SQLite")
+        if self.RATE_LIMIT_STORAGE_URI.startswith("memory"):
+            problems.append("RATE_LIMIT_STORAGE_URI harus storage bersama (mis. redis://)")
+        if any(o.startswith("http://") and "localhost" not in o for o in self.cors_origins_list):
+            problems.append("CORS_ORIGINS produksi harus https")
+        if problems:
+            raise ValueError("Konfigurasi produksi tidak aman: " + "; ".join(problems))
+        return self
 
 
 @lru_cache

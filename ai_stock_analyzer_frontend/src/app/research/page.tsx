@@ -14,7 +14,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { DataStatus } from "@/components/stock/DataStatus";
 import { apiClient, errorMessage } from "@/services/api";
 import { downloadResult } from "@/services/download";
-import { MarketMetadata, formatPrice } from "@/services/market";
+import { MarketMetadata, formatNumber, formatPrice } from "@/services/market";
 
 const inputClass = "w-full rounded border border-slate-600 bg-slate-900 p-3";
 const actionClass =
@@ -219,15 +219,10 @@ function Screener() {
             className={inputClass}
           >
             <option value="">Semua pola</option>
-            {[
-              "bullish_fvg",
-              "bearish_fvg",
-              "bos",
-              "choch",
-              "bullish_ob",
-              "bearish_ob",
-            ].map((v) => (
-              <option key={v}>{v}</option>
+            {SMC_PATTERNS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
         </Field>
@@ -288,7 +283,7 @@ function Screener() {
                 </p>
                 <p>
                   {formatPrice(r.close, r.currency)} · RSI{" "}
-                  {r.rsi?.toFixed(2) ?? "Belum tersedia"} · Volume{" "}
+                  {formatNumber(r.rsi, 2)} · Volume{" "}
                   {r.volume?.toLocaleString("id-ID") ?? "Belum tersedia"} lembar
                 </p>
                 <DataStatus metadata={r.metadata} />
@@ -481,12 +476,12 @@ function History({ initialTicker }: { initialTicker: string }) {
             {dateLabel(r.generated_at)} · Data {r.analysis_date}
           </p>
           <p>
-            {r.provider_name}/{r.model_name || "Belum diketahui"} · Provenance{" "}
-            {r.provenance}
+            Model: {r.model_name || "belum diketahui"}
+            {r.provenance !== "real" && " · " + r.provenance}
           </p>
           <p>{r.ai_summary}</p>
-          <p className="text-xs break-all">
-            Revisi data: {r.data_revision || "Belum terverifikasi"}
+          <p className="text-xs text-slate-400" title={r.data_revision || ""}>
+            Versi data: {r.data_revision?.slice(0, 8) || "belum diverifikasi"}
           </p>
         </article>
       ))}
@@ -783,7 +778,8 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
             {j.ticker}
           </Link>
           <p>
-            {j.status} · Percobaan {j.attempts} · {dateLabel(j.created_at)}
+            {JOB_STATUS[j.status] || j.status} · Percobaan {j.attempts} ·{" "}
+            {dateLabel(j.created_at)}
           </p>
           {j.error && <p>{j.error.message}</p>}
         </article>
@@ -1045,6 +1041,24 @@ function Plans({ initialTicker }: { initialTicker: string }) {
     </section>
   );
 }
+
+const SMC_PATTERNS: [string, string][] = [
+  ["bullish_fvg", "Bullish FVG (celah harga naik)"],
+  ["bearish_fvg", "Bearish FVG (celah harga turun)"],
+  ["bos", "BOS (break of structure)"],
+  ["choch", "CHoCH (perubahan arah tren)"],
+  ["bullish_ob", "Bullish order block"],
+  ["bearish_ob", "Bearish order block"],
+];
+const JOB_STATUS: Record<string, string> = {
+  queued: "Dalam antrean",
+  syncing: "Mengambil data",
+  calculating: "Menghitung indikator",
+  analyzing: "Menjalankan AI",
+  persisting: "Menyimpan hasil",
+  succeeded: "Berhasil",
+  failed: "Gagal",
+};
 
 function Workbench() {
   const params = useSearchParams();

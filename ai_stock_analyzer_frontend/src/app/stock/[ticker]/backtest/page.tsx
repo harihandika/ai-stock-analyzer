@@ -6,6 +6,7 @@ import { EquityChart } from "@/components/charts/EquityChart";
 import { downloadResult } from "@/services/download";
 import { apiClient, runBacktest, errorMessage } from "@/services/api";
 import { useParams } from "next/navigation";
+import { formatNumber, formatPercent } from "@/services/market";
 import {
   ArrowLeft,
   Play,
@@ -173,8 +174,13 @@ export default function BacktestPage() {
             <div className="bg-dark-800/50 backdrop-blur-md border border-dark-600 rounded-xl p-6 sticky top-24">
               <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
                 <Settings width={20} height={20} className="text-primary-400" />
-                Configuration
+                Parameter strategi
               </h2>
+              <p className="text-sm text-slate-400 mb-4">
+                Strategi masuk saat muncul sinyal <strong>Wyckoff Spring +
+                Stopping Volume</strong> atau <strong>Bullish FVG + CHoCH</strong>,
+                lalu keluar di target, stop loss, atau setelah 30 sesi.
+              </p>
 
               <form onSubmit={handleRunBacktest} className="space-y-6">
                 <div>
@@ -182,7 +188,7 @@ export default function BacktestPage() {
                     htmlFor="backtest-years"
                     className="block text-sm font-medium text-gray-300 mb-2"
                   >
-                    Period (Years): {years}
+                    Periode: {years} tahun
                   </label>
                   <input
                     id="backtest-years"
@@ -194,8 +200,8 @@ export default function BacktestPage() {
                     className="w-full accent-primary-500"
                   />
                   <div className="flex justify-between text-xs text-gray-500 mt-1">
-                    <span>1Y</span>
-                    <span>5Y</span>
+                    <span>1 th</span>
+                    <span>5 th</span>
                   </div>
                 </div>
 
@@ -205,7 +211,7 @@ export default function BacktestPage() {
                     className="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2"
                   >
                     <Target width={16} height={16} className="text-green-400" />
-                    Target Profit (%)
+                    Target profit (%)
                   </label>
                   <input
                     id="backtest-target"
@@ -231,7 +237,7 @@ export default function BacktestPage() {
                       height={16}
                       className="text-red-400"
                     />
-                    Stop Loss (%)
+                    Stop loss (%)
                   </label>
                   <input
                     id="backtest-stop"
@@ -289,7 +295,7 @@ export default function BacktestPage() {
                   ) : (
                     <>
                       <Play width={18} height={18} />
-                      Run Backtest
+                      Jalankan Backtest
                     </>
                   )}
                 </button>
@@ -316,8 +322,8 @@ export default function BacktestPage() {
                   className="text-dark-500 mb-4 opacity-50"
                 />
                 <p className="text-lg">
-                  Configure your strategy parameters and run the backtest to see
-                  the results.
+                  Atur parameter lalu jalankan backtest untuk melihat hasil
+                  simulasi pada data historis.
                 </p>
               </div>
             )}
@@ -342,7 +348,8 @@ export default function BacktestPage() {
                     {result.assumptions.entry}. {result.assumptions.exit}.
                   </p>
                   <p>
-                    Modal awal {result.assumptions.initial_equity}; alokasi
+                    Modal awal{" "}
+                    {formatNumber(result.assumptions.initial_equity, 0)}; alokasi
                     100%, compounding. Maksimum{" "}
                     {result.assumptions.max_holding_sessions} sesi.
                   </p>
@@ -354,12 +361,10 @@ export default function BacktestPage() {
                   </p>
                   <p>
                     Return bersih terhadap modal awal:{" "}
-                    {result.net_return_pct.toFixed(2)}% · Total fee{" "}
-                    {result.total_fees.toLocaleString("id-ID")}. Buy-and-hold
-                    pada periode/asumsi sama:{" "}
-                    {result.benchmark.net_return_pct?.toFixed(2) ??
-                      "Belum tersedia"}
-                    %.
+                    {formatPercent(result.net_return_pct)} · Total fee{" "}
+                    {formatNumber(result.total_fees, 0)}. Buy-and-hold pada
+                    periode/asumsi sama:{" "}
+                    {formatPercent(result.benchmark.net_return_pct)}.
                   </p>
                   {result.run_id && (
                     <button
@@ -383,7 +388,7 @@ export default function BacktestPage() {
                 {/* Stats Grid */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                   <div className="bg-dark-800/50 backdrop-blur-md border border-dark-600 rounded-xl p-4">
-                    <p className="text-sm text-gray-400 mb-1">Win Rate</p>
+                    <p className="text-sm text-gray-400 mb-1">Win rate</p>
                     <p
                       className={clsx(
                         "text-2xl font-bold",
@@ -392,15 +397,15 @@ export default function BacktestPage() {
                           : "text-red-400",
                       )}
                     >
-                      {result.win_rate_pct.toFixed(1)}%
+                      {formatPercent(result.win_rate_pct, 1)}
                     </p>
                   </div>
                   <div className="bg-dark-800/50 backdrop-blur-md border border-dark-600 rounded-xl p-4">
-                    <p className="text-sm text-gray-400 mb-1">Total Trades</p>
+                    <p className="text-sm text-gray-400 mb-1">Jumlah transaksi</p>
                     <p className="text-2xl font-bold">{result.total_trades}</p>
                   </div>
                   <div className="bg-dark-800/50 backdrop-blur-md border border-dark-600 rounded-xl p-4">
-                    <p className="text-sm text-gray-400 mb-1">Avg Profit</p>
+                    <p className="text-sm text-gray-400 mb-1">Rata-rata profit</p>
                     <p
                       className={clsx(
                         "text-2xl font-bold",
@@ -409,33 +414,33 @@ export default function BacktestPage() {
                           : "text-red-400",
                       )}
                     >
-                      {result.avg_profit_pct.toFixed(2)}%
+                      {formatPercent(result.avg_profit_pct)}
                     </p>
                   </div>
                   <div className="bg-dark-800/50 backdrop-blur-md border border-dark-600 rounded-xl p-4">
-                    <p className="text-sm text-gray-400 mb-1">Max Drawdown</p>
+                    <p className="text-sm text-gray-400 mb-1">Drawdown maksimum</p>
                     <p className="text-2xl font-bold text-red-400">
-                      {result.max_drawdown_pct.toFixed(2)}%
+                      {formatPercent(result.max_drawdown_pct)}
                     </p>
                   </div>
                 </div>
 
                 {/* Trade History */}
-                <h3 className="text-xl font-semibold mb-4">Trade History</h3>
+                <h3 className="text-xl font-semibold mb-4">Riwayat transaksi</h3>
                 <div className="bg-dark-800/50 backdrop-blur-md border border-dark-600 rounded-xl overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-dark-700/50 text-gray-300 text-sm border-b border-dark-600">
-                          <th className="p-4 font-medium">Buy Date</th>
-                          <th className="p-4 font-medium">Sell Date</th>
+                          <th className="p-4 font-medium">Tanggal beli</th>
+                          <th className="p-4 font-medium">Tanggal jual</th>
                           <th className="p-4 font-medium text-right">
-                            Profit %
+                            Profit
                           </th>
                           <th className="p-4 font-medium text-center">
                             Status
                           </th>
-                          <th className="p-4 font-medium">Reason</th>
+                          <th className="p-4 font-medium">Alasan</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-dark-600/50">
@@ -455,7 +460,7 @@ export default function BacktestPage() {
                                     : "text-red-400",
                                 )}
                               >
-                                {trade.profit_pct.toFixed(2)}%
+                                {formatPercent(trade.profit_pct, 2, true)}
                               </td>
                               <td className="p-4 text-center">
                                 <span
@@ -466,7 +471,7 @@ export default function BacktestPage() {
                                       : "bg-red-500/20 text-red-400 border border-red-500/30",
                                   )}
                                 >
-                                  {trade.status}
+                                  {trade.status === "WIN" ? "Untung" : "Rugi"}
                                 </span>
                               </td>
                               <td className="p-4 text-sm text-gray-400">
@@ -480,7 +485,9 @@ export default function BacktestPage() {
                               colSpan={5}
                               className="p-8 text-center text-gray-500"
                             >
-                              No trades executed based on this strategy.
+                              Tidak ada sinyal masuk pada periode ini. Sinyal
+                              strategi ini memang jarang muncul; coba periode
+                              lebih panjang atau saham lain.
                             </td>
                           </tr>
                         )}

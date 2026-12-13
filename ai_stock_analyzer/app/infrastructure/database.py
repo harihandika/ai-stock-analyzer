@@ -11,7 +11,8 @@ from app.core.config import settings
 # ---- Async Engine ----
 # Pool size dan max_overflow bisa diatur sesuai kebutuhan production
 engine_kwargs = {
-    "echo": settings.DEBUG,
+    # Never tie SQL echo to DEBUG: echoed parameters include e-mails and password hashes.
+    "echo": settings.DB_ECHO,
 }
 if "sqlite" not in settings.DATABASE_URL:
     engine_kwargs["pool_size"] = 10

@@ -14,9 +14,12 @@ import {
   Analysis,
   Stock,
   Quote,
+  changeTone,
+  formatPercent,
   formatPrice,
   MarketMetadata,
 } from "@/services/market";
+import { isAxiosError } from "axios";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 const StockChart = dynamic(
@@ -38,12 +41,24 @@ interface PriceRow {
   macd_signal: string | number | null;
 }
 const numeric = (v: string | number | null) => (v == null ? null : Number(v));
+// A 404 only means the ticker has not been fetched yet; that is an empty state, not an error.
+const notStored = (reason: unknown) =>
+  isAxiosError(reason) && reason.response?.status === 404;
+const JOB_STATUS: Record<string, string> = {
+  queued: "Dalam antrean; Anda dapat meninggalkan halaman",
+  syncing: "Mengambil data pasar",
+  calculating: "Menghitung indikator",
+  analyzing: "Menjalankan AI",
+  persisting: "Menyimpan hasil",
+  succeeded: "Hasil berhasil disimpan",
+  failed: "Gagal; hasil terakhir dipertahankan",
+};
 export default function StockDetailPage() {
   const ticker = String(useParams().ticker).toUpperCase();
   return <StockDetail key={ticker} ticker={ticker} />;
 }
 function StockDetail({ ticker }: { ticker: string }) {
-  const { fetchUser } = useAuth();
+  const { fetchUser, user } = useAuth();
   const { addToast } = useToast();
   const [chart, setChart] = useState<ChartData[]>([]);
   const [metadata, setMetadata] = useState<MarketMetadata | null>(null);
@@ -52,13 +67,14 @@ function StockDetail({ ticker }: { ticker: string }) {
   const [job, setJob] = useState<{
     id: string;
     status: string;
-    error: { message: string } | null;
+    error: { code?: string; message: string } | null;
   } | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [actionError, setActionError] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [missing, setMissing] = useState(false);
   const [stage, setStage] = useState("");
   const [range, setRange] = useState("1Y");
   const [adding, setAdding] = useState(false);
@@ -99,13 +115,17 @@ function StockDetail({ ticker }: { ticker: string }) {
               macdSignal: numeric(p.macd_signal),
             })),
           );
-        } else failures.push("Grafik: " + errorMessage(c.reason));
+        } else if (!notStored(c.reason))
+          failures.push("Grafik: " + errorMessage(c.reason));
         const q = results[1];
         if (q.status === "fulfilled") setQuote(q.value.data);
-        else failures.push("Harga: " + errorMessage(q.reason));
+        else if (!notStored(q.reason))
+          failures.push("Harga: " + errorMessage(q.reason));
         const a = results[2];
         if (a.status === "fulfilled") setAnalysis(a.value.data);
-        else failures.push("Analisis: " + errorMessage(a.reason));
+        else if (!notStored(a.reason))
+          failures.push("Analisis: " + errorMessage(a.reason));
+        setMissing(results.every((r) => r.status === "rejected" && notStored(r.reason)));
         setErrors(failures);
         setLoading(false);
       });
@@ -144,6 +164,8 @@ function StockDetail({ ticker }: { ticker: string }) {
       .catch(() => undefined);
     return () => c.abort();
   }, [ticker]);
+  const quotaExhausted =
+    user?.quota_limit != null && (user?.quota_remaining ?? 1) <= 0;
   const jobId = job?.id;
   const pendingJob = job && !["succeeded", "failed"].includes(job.status);
   useEffect(() => {
@@ -234,17 +256,21 @@ function StockDetail({ ticker }: { ticker: string }) {
             <p>
               {profile?.company_name ||
                 quote?.company_name ||
-                "Informasi instrumen belum tersedia"}
+                (missing ? "" : "Informasi instrumen belum tersedia")}
             </p>
-            <p className="text-2xl mt-2">
-              {formatPrice(quote?.current_price, quote?.metadata.currency)}
-            </p>
-            <p>
-              Perubahan antar penutupan:{" "}
-              {quote?.change_percent == null
-                ? "Belum tersedia"
-                : quote.change_percent.toFixed(2) + "%"}
-            </p>
+            {!missing && (
+              <>
+                <p className="text-2xl mt-2">
+                  {formatPrice(quote?.current_price, quote?.metadata.currency)}
+                </p>
+                <p>
+                  Perubahan dari penutupan sebelumnya:{" "}
+                  <span className={changeTone(quote?.change_percent)}>
+                    {formatPercent(quote?.change_percent, 2, true)}
+                  </span>
+                </p>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap gap-2 items-start">
             <Link href={"/stock/" + encodeURIComponent(ticker) + "/backtest"}>
@@ -266,7 +292,8 @@ function StockDetail({ ticker }: { ticker: string }) {
               Sinkronkan Data
             </Button>
             <Button
-              disabled={!!stage || !!pendingJob}
+              disabled={!!stage || !!pendingJob || missing}
+              title={missing ? "Ambil data pasar terlebih dahulu" : undefined}
               onClick={() => sync(true)}
             >
               Analisis Ulang AI
@@ -292,25 +319,53 @@ function StockDetail({ ticker }: { ticker: string }) {
         </div>
         {job && (
           <p role="status" aria-live="polite">
-            Job analisis:{" "}
-            {(
-              {
-                queued: "Dalam antrean; Anda dapat meninggalkan halaman",
-                syncing: "Mengambil data pasar",
-                calculating: "Menghitung indikator",
-                analyzing: "Menjalankan AI",
-                persisting: "Menyimpan hasil",
-                succeeded: "Hasil berhasil disimpan",
-                failed: "Gagal; hasil terakhir dipertahankan",
-              } as Record<string, string>
-            )[job.status] || job.status}
-            .{" "}
+            Job analisis: {JOB_STATUS[job.status] || job.status}.{" "}
+            {job.status === "failed" && job.error?.message && (
+              <span className="text-rose-300">{job.error.message} </span>
+            )}
             <Link className="underline" href="/research?tab=monitoring">
               Lihat status job
             </Link>
           </p>
         )}
-        <DataStatus metadata={quote?.metadata || metadata} />
+        {quotaExhausted && (
+          <div
+            role="status"
+            className="rounded-xl p-4 border border-amber-500/40 bg-amber-500/10 text-amber-100"
+          >
+            <p className="font-semibold">Kuota analisis AI hari ini habis</p>
+            <p className="text-sm">
+              Paket Gratis mencakup {user?.quota_limit} analisis baru per hari.
+              Kuota direset{" "}
+              {user?.quota_reset_at
+                ? new Date(user.quota_reset_at).toLocaleString("id-ID", {
+                    timeZone: "Asia/Jakarta",
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }) + " WIB"
+                : "pukul 00.00 WIB"}
+              . Hasil yang sudah pernah dianalisis untuk data yang sama tetap
+              dapat diambil tanpa memotong kuota.{" "}
+              <Link className="underline" href="/guide">
+                Bandingkan paket
+              </Link>
+            </p>
+          </div>
+        )}
+        {missing && !stage && (
+          <div className="rounded-xl p-6 border border-sky-500/30 bg-sky-500/5 space-y-3">
+            <p className="text-lg font-semibold">
+              Data {ticker} belum tersedia di aplikasi
+            </p>
+            <p className="text-sm text-slate-300">
+              Ambil histori harga harian (hingga 5 tahun) dan hitung indikator
+              teknikal. Setelah itu Anda dapat menjalankan analisis AI,
+              backtest, dan memasang alert.
+            </p>
+            <Button onClick={() => sync(false)}>Ambil data sekarang</Button>
+          </div>
+        )}
+        {!missing && <DataStatus metadata={quote?.metadata || metadata} />}
         {stage && (
           <p role="status" aria-live="polite">
             {stage}
@@ -346,7 +401,12 @@ function StockDetail({ ticker }: { ticker: string }) {
                     <button
                       key={r}
                       aria-pressed={range === r}
-                      className="border border-slate-600 rounded px-3 py-2"
+                      className={
+                        "border rounded px-3 py-2 " +
+                        (range === r
+                          ? "border-sky-400 bg-sky-500/20 text-sky-100"
+                          : "border-slate-600")
+                      }
                       onClick={() => setRange(r)}
                     >
                       {r}
@@ -363,8 +423,8 @@ function StockDetail({ ticker }: { ticker: string }) {
                 ) : visible.length ? (
                   <StockChart data={visible} />
                 ) : (
-                  <p>
-                    Data historis belum tersedia. Sinkronkan data untuk memulai.
+                  <p className="text-slate-300">
+                    Grafik akan tampil setelah data harga diambil.
                   </p>
                 )}
               </CardContent>

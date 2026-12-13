@@ -6,7 +6,13 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { DataStatus } from "@/components/stock/DataStatus";
 import { apiClient, errorMessage } from "@/services/api";
-import { Quote, Stock, formatPrice } from "@/services/market";
+import {
+  Quote,
+  Stock,
+  changeTone,
+  formatPercent,
+  formatPrice,
+} from "@/services/market";
 interface Item {
   id: string;
   stock_ticker: string;
@@ -260,9 +266,11 @@ export default function WatchlistPage() {
                 </p>
                 <p>
                   Perubahan:{" "}
-                  {quotes[i.stock_ticker]?.change_percent == null
-                    ? "Belum tersedia"
-                    : quotes[i.stock_ticker].change_percent?.toFixed(2) + "%"}
+                  <span
+                    className={changeTone(quotes[i.stock_ticker]?.change_percent)}
+                  >
+                    {formatPercent(quotes[i.stock_ticker]?.change_percent, 2, true)}
+                  </span>
                 </p>
                 <DataStatus metadata={quotes[i.stock_ticker]?.metadata} />
                 <label className="block mt-4" htmlFor={"notes-" + i.id}>

@@ -52,7 +52,7 @@ coverage.xml
 *.pytest_cache/
 
 # ---- Docker ----
-.dockerignore
+# .dockerignore sengaja di-commit: ia mencegah .env dan database masuk image.
 
 # ---- Logs ----
 *.log

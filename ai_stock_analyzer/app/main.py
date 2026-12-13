@@ -50,9 +50,10 @@ app = FastAPI(
         "dengan probabilitas tinggi."
     ),
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    # Interactive docs expose the full attack surface; off in production by default.
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     lifespan=lifespan,
 )
 
@@ -79,6 +80,13 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
         request.state.correlation_id = correlation_id
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = correlation_id
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        if settings.is_production:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
 
@@ -104,23 +112,16 @@ async def health_check() -> dict:
     Health check endpoint.
     Digunakan oleh UptimeRobot untuk memastikan server tetap aktif.
     """
-    return {
-        "status": "healthy",
-        "app": settings.APP_NAME,
-        "environment": settings.APP_ENV,
-        "version": "1.0.0",
-    }
+    return {"status": "healthy", "version": "1.0.0"}
 
 
 @app.get("/", tags=["System"])
 async def root() -> dict:
     """Root endpoint with API information."""
-    return {
-        "message": f"Welcome to {settings.APP_NAME} API",
-        "docs": "/docs",
-        "health": "/health",
-        "api_prefix": API_PREFIX,
-    }
+    info = {"message": f"Welcome to {settings.APP_NAME} API", "health": "/health"}
+    if settings.api_docs_enabled:
+        info["docs"] = "/docs"
+    return info
 
 
 # Preserve legacy string errors, add correlation to structured operational errors.
