@@ -66,8 +66,11 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 ## Catatan penting
 
 - Data Yahoo sungguhan sudah terbukti jalan di komputer pemilik (BBCA.JK, BBRI.JK: 1.199 hari).
-  Analisis AI sungguhan belum: `ANTHROPIC_API_KEY` di `.env` pemilik ditolak (401), dan
-  pemilik beralih ke gateway OpenAI-compatible (lihat poin 6) yang kuncinya belum diisi.
+- Analisis AI sungguhan sudah jalan (14 Des 2026) dengan `AI_PROVIDER=gemini` dan model
+  `gemini-3.5-flash-lite` (paket gratis Google AI Studio). `gemini-2.5-flash` ditolak Google
+  untuk pengguna baru (404), jadi bawaan diganti. Gateway xingchiapi (poin 6) menolak aplikasi
+  ini (`client_not_allowed`: hanya untuk klien coding interaktif), jadi tidak dipakai; jangan
+  menyamar sebagai klien lain untuk melewatinya.
 - Revisi data masih berubah tiap sync karena harga Yahoo yang disesuaikan berbeda tipis; akibatnya
   cache analisis AI jarang terpakai ulang. Kandidat perbaikan: bulatkan harga sebelum hitung revisi.
 - Di komputer pemilik, `.next` lama dari branch `main` membuat semua halaman 404; hapus `.next`

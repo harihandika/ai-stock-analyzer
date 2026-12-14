@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     AI_PROVIDER: Literal["anthropic", "gemini", "openai"] = "anthropic"
     ANTHROPIC_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     # Provider yang kompatibel dengan OpenAI Chat Completions (OpenAI sendiri atau gateway lain).
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"

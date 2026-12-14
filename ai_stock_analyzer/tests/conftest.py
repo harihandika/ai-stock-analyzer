@@ -5,14 +5,30 @@ Menyediakan fixtures yang dapat digunakan oleh semua test.
 
 import os
 
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
+# Test tidak boleh memakai provider AI dan kunci asli dari .env pribadi (memakan kuota dan
+# membuat hasil test bergantung pada mesin). Variabel lingkungan mengalahkan .env, dan ini
+# harus dipasang sebelum app.core.config dimuat.
+os.environ.update(
+    {
+        "AI_PROVIDER": "anthropic",
+        "ANTHROPIC_API_KEY": "mock-key-for-testing",
+        "GEMINI_API_KEY": "",
+        "OPENAI_API_KEY": "",
+    }
+)
 
-from app.api.dependencies import get_db
-from app.infrastructure.database import Base
-from app.main import app
+import pytest_asyncio  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy.ext.asyncio import (  # noqa: E402
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import NullPool  # noqa: E402
+
+from app.api.dependencies import get_db  # noqa: E402
+from app.infrastructure.database import Base  # noqa: E402
+from app.main import app  # noqa: E402
 
 # Gunakan SQLite in-memory untuk testing (tidak butuh PostgreSQL)
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", "sqlite+aiosqlite:///./test.db")
