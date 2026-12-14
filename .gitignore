@@ -36,6 +36,10 @@ ENV/
 # ---- Database ----
 *.db
 *.sqlite3
+# Berkas pendamping SQLite mode WAL berisi data database yang sama.
+*.db-wal
+*.db-shm
+*.db-journal
 test.db
 
 # ---- IDE ----
