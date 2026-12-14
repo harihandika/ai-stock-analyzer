@@ -30,10 +30,33 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
      bursa setelah penutupan + delay (kalender `exchange_calendars`), tanpa AI.
    - `scripts/set_tier.py` (akun jadi Premium), `scripts/sync_universe.py` (40 saham BEI).
    - Langkah setup: bagian "Pemakaian Pribadi" di `ai_stock_analyzer/README.md`.
+5. Uji pertama dengan data asli di komputer pemilik (14 Des 2026) menemukan dan memperbaiki:
+   - `yfinance` 0.2.40 ditolak Yahoo (respons kosong, "possibly delisted"); dinaikkan ke
+     1.8.0 (memakai `curl_cffi`).
+   - Validator OHLC di `do_sync_stock` menolak seluruh histori BEI karena galat pembulatan
+     float dari harga `auto_adjust` (mis. high < close sebesar 1e-12). Sekarang toleransi
+     relatif 1e-9, lalu high/low dirapikan agar candle konsisten.
+   - SQLite "database is locked" membuat worker mati saat sync ribuan baris. Sekarang WAL +
+     `busy_timeout` 60 detik (`app/infrastructure/database.py`), dan worker mencatat error
+     lalu lanjut (`app/worker/product_worker.py`).
+   - Yahoo mengirim harga disesuaikan yang berbeda tipis antar-permintaan, jadi revisi data
+     berubah saat job dicoba ulang dan menghasilkan `IDEMPOTENCY_CONFLICT` yang menutupi
+     error asli. Kunci percobaan job kini memuat revisi data (`app/services/jobs.py`).
+   - Kunci AI salah dulu tampil sebagai "tidak dapat dihubungi" dan dicoba ulang. Sekarang
+     `AI_AUTH_FAILED` / `AI_MODEL_NOT_FOUND` (status 424, tidak dicoba ulang) dengan pesan
+     yang menyebut variabel `.env` yang perlu diperiksa.
+
+6. Provider AI ketiga `AI_PROVIDER=openai` (`call_openai_compatible` di
+   `app/infrastructure/ai_client.py`): endpoint OpenAI Chat Completions apa pun lewat
+   `OPENAI_BASE_URL` (wajib https), `OPENAI_API_KEY`, `OPENAI_MODEL`. Pemilik memakai gateway
+   `https://api.xingchiapi.com/v1` dengan model `gpt-6.1-sol` (satu-satunya model yang bisa
+   dipakai di gateway itu); kuncinya belum diisi, jadi analisis AI belum pernah diuji nyata.
+   Permintaan memakai `response_format: json_object` tanpa `temperature`; bila gateway menolak
+   salah satunya, sesuaikan di fungsi itu.
 
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 128 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 145 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
@@ -42,8 +65,13 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 
 ## Catatan penting
 
-- Data Yahoo dan AI sungguhan belum pernah diuji di sandbox (jaringan diblokir); semua test
-  memakai fixture. Uji nyata dilakukan di komputer pemilik.
+- Data Yahoo sungguhan sudah terbukti jalan di komputer pemilik (BBCA.JK, BBRI.JK: 1.199 hari).
+  Analisis AI sungguhan belum: `ANTHROPIC_API_KEY` di `.env` pemilik ditolak (401), dan
+  pemilik beralih ke gateway OpenAI-compatible (lihat poin 6) yang kuncinya belum diisi.
+- Revisi data masih berubah tiap sync karena harga Yahoo yang disesuaikan berbeda tipis; akibatnya
+  cache analisis AI jarang terpakai ulang. Kandidat perbaikan: bulatkan harga sebelum hitung revisi.
+- Di komputer pemilik, `.next` lama dari branch `main` membuat semua halaman 404; hapus `.next`
+  bila itu terjadi lagi setelah pindah branch.
 - Untuk lokal cukup SQLite: `DATABASE_URL=sqlite+aiosqlite:///./pribadi.db` dan
   `SYNC_DATABASE_URL=sqlite:///./pribadi.db`. Redis dan Docker tidak wajib.
 - Jangan commit `.env` atau berkas database.

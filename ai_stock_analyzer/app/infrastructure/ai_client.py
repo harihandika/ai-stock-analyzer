@@ -4,27 +4,130 @@ import json
 import re
 
 import httpx
-from anthropic import APIError, APITimeoutError, AsyncAnthropic
+from anthropic import (
+    APIError,
+    APITimeoutError,
+    AsyncAnthropic,
+    AuthenticationError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 
 from app.core.config import settings
 from app.core.errors import AnalysisError
 
 
 def ai_identity():
-    return settings.AI_PROVIDER, (
-        settings.GEMINI_MODEL if settings.AI_PROVIDER == "gemini" else settings.AI_MODEL_OPERATIONAL
+    models = {"gemini": settings.GEMINI_MODEL, "openai": settings.OPENAI_MODEL}
+    return settings.AI_PROVIDER, models.get(settings.AI_PROVIDER, settings.AI_MODEL_OPERATIONAL)
+
+
+# Kesalahan konfigurasi tidak sembuh dengan dicoba ulang: status < 500 membuat job langsung
+# gagal dengan pesan yang menyebut apa yang harus diperbaiki, bukan "tidak dapat dihubungi".
+CONFIG_ERROR_STATUS = 424
+
+
+def _auth_failed(key_name):
+    return AnalysisError(
+        "AI_AUTH_FAILED",
+        f"Kunci API AI ditolak provider. Periksa {key_name} di file .env lalu mulai ulang "
+        "backend dan worker.",
+        status=CONFIG_ERROR_STATUS,
+    )
+
+
+def _model_not_found(setting_name, model):
+    return AnalysisError(
+        "AI_MODEL_NOT_FOUND",
+        f"Model AI '{model}' tidak tersedia untuk kunci API ini. Periksa {setting_name} di .env.",
+        status=CONFIG_ERROR_STATUS,
     )
 
 
 def ai_configured():
+    if settings.AI_PROVIDER == "openai":
+        return bool(settings.OPENAI_API_KEY and settings.OPENAI_MODEL)
     return bool(
         settings.GEMINI_API_KEY if settings.AI_PROVIDER == "gemini" else settings.ANTHROPIC_API_KEY
     )
 
 
+def _strip_code_fence(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+    return raw
+
+
+def _openai_endpoint() -> str:
+    base = settings.OPENAI_BASE_URL.strip().rstrip("/")
+    parsed = httpx.URL(base)
+    local = parsed.host in ("localhost", "127.0.0.1", "::1")
+    # Kunci API dikirim di header; jangan pernah lewat http biasa kecuali ke mesin sendiri.
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and local):
+        raise AnalysisError(
+            "AI_NOT_CONFIGURED", "OPENAI_BASE_URL harus memakai https://.", status=CONFIG_ERROR_STATUS
+        )
+    return base + "/chat/completions"
+
+
+async def call_openai_compatible(system_prompt: str, user_prompt: str) -> dict:
+    if not settings.OPENAI_API_KEY or not settings.OPENAI_MODEL:
+        raise AnalysisError(
+            "AI_NOT_CONFIGURED",
+            "Isi OPENAI_API_KEY dan OPENAI_MODEL di .env untuk AI_PROVIDER=openai.",
+            status=CONFIG_ERROR_STATUS,
+        )
+    url = _openai_endpoint()
+    try:
+        async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
+            response = await client.post(
+                url,
+                headers={"Authorization": "Bearer " + settings.OPENAI_API_KEY},
+                json={
+                    "model": settings.OPENAI_MODEL,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    # Model penalaran terbaru menolak temperature; prompt sudah meminta JSON.
+                    "response_format": {"type": "json_object"},
+                },
+            )
+        if response.status_code == 429:
+            raise AnalysisError(
+                "AI_RATE_LIMITED", "Batas provider AI tercapai; coba lagi nanti.", status=503
+            )
+        if response.status_code in (401, 403):
+            raise _auth_failed("OPENAI_API_KEY")
+        if response.status_code == 404:
+            raise _model_not_found("OPENAI_MODEL", settings.OPENAI_MODEL)
+        response.raise_for_status()
+        payload = response.json()
+        choice = payload["choices"][0]
+        if choice.get("finish_reason") != "stop":
+            raise ValueError("Incomplete or refused response")
+        result = json.loads(_strip_code_fence(choice["message"]["content"] or ""))
+        if not isinstance(result, dict):
+            raise ValueError("Expected object")
+        result["tokens_used"] = (payload.get("usage") or {}).get("total_tokens", 0)
+        result["_model_name"] = payload.get("model") or settings.OPENAI_MODEL
+        return result
+    except httpx.TimeoutException as exc:
+        raise AnalysisError("AI_TIMEOUT", "Provider AI melewati batas waktu.", status=504) from exc
+    except httpx.HTTPError as exc:
+        raise AnalysisError("AI_PROVIDER_ERROR", "Provider AI tidak dapat dihubungi.") from exc
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise AnalysisError(
+            "AI_INVALID_RESPONSE", "Respons AI tidak lengkap atau tidak valid."
+        ) from exc
+
+
 async def call_analysis_model(system_prompt: str, user_prompt: str) -> dict:
     if settings.AI_PROVIDER == "anthropic":
         return await call_claude_sonnet(system_prompt, user_prompt)
+    if settings.AI_PROVIDER == "openai":
+        return await call_openai_compatible(system_prompt, user_prompt)
     from app.domain.schemas.analysis import ModelAnalysis
 
     if not settings.GEMINI_API_KEY:
@@ -55,6 +158,10 @@ async def call_analysis_model(system_prompt: str, user_prompt: str) -> dict:
                 raise AnalysisError(
                     "AI_RATE_LIMITED", "Batas provider AI tercapai; coba lagi nanti.", status=503
                 )
+            if response.status_code in (401, 403):
+                raise _auth_failed("GEMINI_API_KEY")
+            if response.status_code == 404:
+                raise _model_not_found("GEMINI_MODEL", settings.GEMINI_MODEL)
             response.raise_for_status()
             payload = response.json()
         candidate = payload["candidates"][0]
@@ -107,6 +214,10 @@ async def call_claude_sonnet(system_prompt: str, user_prompt: str) -> dict:
         raise AnalysisError(
             "AI_TIMEOUT", "Layanan AI melewati batas waktu. Silakan coba lagi.", status=504
         ) from exc
+    except (AuthenticationError, PermissionDeniedError) as exc:
+        raise _auth_failed("ANTHROPIC_API_KEY") from exc
+    except NotFoundError as exc:
+        raise _model_not_found("AI_MODEL_OPERATIONAL", settings.AI_MODEL_OPERATIONAL) from exc
     except APIError as exc:
         raise AnalysisError(
             "AI_PROVIDER_ERROR", "Layanan AI tidak dapat dihubungi. Silakan coba lagi."

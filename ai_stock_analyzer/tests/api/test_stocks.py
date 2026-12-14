@@ -70,6 +70,49 @@ async def test_sync_stock_data_success(client: AsyncClient):
         assert data["total_days_synced"] == 100
 
 
+def _history_with_bad_candle(high_offset):
+    dates = pd.date_range(start="2023-01-02", periods=100, freq="B")
+    close = np.linspace(7500, 8000, 100)
+    frame = pd.DataFrame(
+        {
+            "trading_date": dates,
+            "open": close - 20,
+            "high": close + 30,
+            "low": close - 40,
+            "close": close,
+            "volume": np.full(100, 1_000_000),
+        }
+    )
+    # Hari ke-10: high sedikit di bawah close, seperti hasil auto_adjust dividen di Yahoo.
+    frame.loc[10, "high"] = frame.loc[10, "close"] - high_offset
+    return frame
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("offset, expected", [(1e-12 * 7500, 200), (0.5, 502)])
+async def test_sync_tolerates_float_rounding_but_rejects_broken_candles(
+    client: AsyncClient, offset, expected
+):
+    """Galat pembulatan float dari harga yang disesuaikan diterima; selisih nyata ditolak."""
+    with (
+        patch("app.api.routers.stocks.fetch_stock_info_async", return_value={}),
+        patch(
+            "app.api.routers.stocks.fetch_stock_history_async",
+            return_value=_history_with_bad_candle(offset),
+        ),
+    ):
+        response = await client.post(
+            "/api/v1/stocks/BBCA.JK/sync",
+            headers={"Authorization": "Bearer " + await get_auth_token(client)},
+        )
+    assert response.status_code == expected, response.text
+    if expected == 200:
+        chart = await client.get("/api/v1/stocks/BBCA.JK/chart?period=1y&limit=500")
+        rows = chart.json()["data"]
+        assert all(r["high"] >= max(r["open"], r["close"]) for r in rows)
+        assert all(r["low"] <= min(r["open"], r["close"]) for r in rows)
+
+
 @pytest.mark.asyncio
 async def test_get_stocks_list_after_sync(client: AsyncClient):
     """Test get stocks list setelah ada data yang disync."""

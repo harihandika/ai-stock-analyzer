@@ -54,10 +54,14 @@ class Settings(BaseSettings):
     RATE_LIMIT_STORAGE_URI: str = "memory://"
 
     # ----- Anthropic AI -----
-    AI_PROVIDER: Literal["anthropic", "gemini"] = "anthropic"
+    AI_PROVIDER: Literal["anthropic", "gemini", "openai"] = "anthropic"
     ANTHROPIC_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
+    # Provider yang kompatibel dengan OpenAI Chat Completions (OpenAI sendiri atau gateway lain).
+    OPENAI_API_KEY: str = ""
+    OPENAI_BASE_URL: str = "https://api.openai.com/v1"
+    OPENAI_MODEL: str = ""
     AI_MODEL_OPERATIONAL: str = "claude-sonnet-4-6"
     AI_MODEL_STRATEGIC: str = "claude-opus-4-6"
 

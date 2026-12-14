@@ -35,7 +35,7 @@ pandas==3.1.2
 pandas-ta==0.4.71b0
 numpy==2.2.6
 scipy==1.18.1
-yfinance==0.2.40          # Yahoo Finance data source
+yfinance==1.8.0           # Yahoo Finance data source (>=0.2.54 perlu curl_cffi; versi lama ditolak Yahoo)
 exchange-calendars==4.13.2
 reportlab==5.0.1
 

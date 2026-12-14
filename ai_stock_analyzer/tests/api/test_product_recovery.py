@@ -46,6 +46,46 @@ async def test_retryable_job_uses_two_attempts_but_one_successful_quota(
 
 
 @pytest.mark.asyncio
+async def test_retry_after_data_revision_changes_is_not_an_idempotency_conflict(
+    client, db_session, monkeypatch
+):
+    """Yahoo can return slightly different adjusted prices on every sync, so a retry sees a new
+    data revision. The retry must run the analysis instead of failing as IDEMPOTENCY_CONFLICT."""
+    from app.domain.models.models import Stock
+
+    await seed_market(db_session)
+    headers = await login(client)
+    response = await client.post(
+        "/api/v1/analysis/jobs",
+        headers=headers,
+        json={"ticker": "BBCA.JK", "idempotency_key": "revision-changes"},
+    )
+    revisions = iter(["a" * 64, "b" * 64])
+
+    async def sync_with_new_revision(ticker, db, **_):
+        stock = await db.get(Stock, ticker)
+        stock.data_revision = next(revisions)
+        await db.commit()
+        return {"metadata": {"data_revision": stock.data_revision}}
+
+    monkeypatch.setattr("app.api.routers.stocks.do_sync_stock", sync_with_new_revision)
+    provider = AsyncMock(
+        side_effect=[AnalysisError("AI_RATE_LIMITED", "Coba lagi", status=503), MODEL_RESPONSE]
+    )
+    monkeypatch.setattr("app.services.ai_service.call_claude_sonnet", provider)
+    await process_one(TestSessionLocal)
+    await db_session.execute(
+        update(AnalysisJob).values(available_at=utcnow() - timedelta(seconds=1))
+    )
+    await db_session.commit()
+    await process_one(TestSessionLocal)
+    final = (await client.get("/api/v1/analysis/jobs/" + response.json()["id"], headers=headers))
+    assert final.json()["status"] == "succeeded", final.json()
+    me = (await client.get("/api/v1/auth/me", headers=headers)).json()
+    assert me["quota_used"] == 1 and me["quota_reserved"] == 0
+
+
+@pytest.mark.asyncio
 async def test_expired_queue_never_calls_provider(client, db_session, monkeypatch):
     await seed_market(db_session)
     headers = await login(client)

@@ -212,9 +212,17 @@ async def process_one(factory):
                 user = await db.get(User, job.user_id)
                 if not user or not user.is_active:
                     raise AnalysisError("ACCOUNT_INACTIVE", "Akun tidak aktif.", status=403)
-                await do_sync_stock(job.ticker, db, progress=stage)
+                synced = await do_sync_stock(job.ticker, db, progress=stage)
                 await stage("analyzing")
-                result = await execute_analysis(job.ticker, db, user, "job-" + str(job.id))
+                # Tiap percobaan menyinkronkan ulang, dan harga Yahoo yang disesuaikan dividen bisa
+                # berbeda tipis antar-permintaan sehingga revisi data berubah. Kunci per revisi
+                # membuat percobaan ulang menjadi permintaan sah (kuota percobaan gagal sudah
+                # dikembalikan), bukan IDEMPOTENCY_CONFLICT yang menutupi error aslinya.
+                metadata = synced.get("metadata") if isinstance(synced, dict) else None
+                revision = (metadata or {}).get("data_revision") or ""
+                result = await execute_analysis(
+                    job.ticker, db, user, f"job-{job.id}-{revision}"
+                )
                 await stage("persisting")
                 await db.execute(
                     update(AnalysisJob)

@@ -32,6 +32,9 @@ ENV/
 .env
 .env.local
 .env.production
+# Semua varian .env (misalnya cadangan) berisi kunci; hanya template yang di-commit.
+.env.*
+!.env.example
 
 # ---- Database ----
 *.db

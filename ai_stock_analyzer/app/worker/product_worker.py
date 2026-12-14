@@ -15,23 +15,44 @@ IDLE_SLEEP_SECONDS = 2
 SYNC_CHECK_SECONDS = 60
 
 
+# Setelah error database sesaat (misalnya SQLite terkunci), tunggu sebentar lalu lanjut.
+ERROR_BACKOFF_SECONDS = 5
+
+logger = logging.getLogger("app.worker")
+
+
+async def _tick(auto_sync, next_sync_check):
+    processed = await process_one(AsyncSessionLocal)
+    if not processed and auto_sync and time.monotonic() >= next_sync_check:
+        # Job pengguna didahulukan; pembaruan harian mengisi waktu luang.
+        from app.services.eod_sync import sync_next_due
+
+        processed = await sync_next_due(AsyncSessionLocal) is not None
+        if not processed:
+            next_sync_check = time.monotonic() + SYNC_CHECK_SECONDS
+    from app.services.alerts import evaluate_alerts
+
+    async with AsyncSessionLocal() as db:
+        await evaluate_alerts(db)
+    return processed, next_sync_check
+
+
 async def main(once=False, auto_sync=None):
     auto_sync = settings.EOD_AUTO_SYNC if auto_sync is None else auto_sync
     next_sync_check = 0.0
     try:
         while True:
-            processed = await process_one(AsyncSessionLocal)
-            if not processed and auto_sync and time.monotonic() >= next_sync_check:
-                # Job pengguna didahulukan; pembaruan harian mengisi waktu luang.
-                from app.services.eod_sync import sync_next_due
-
-                processed = await sync_next_due(AsyncSessionLocal) is not None
-                if not processed:
-                    next_sync_check = time.monotonic() + SYNC_CHECK_SECONDS
-            from app.services.alerts import evaluate_alerts
-
-            async with AsyncSessionLocal() as db:
-                await evaluate_alerts(db)
+            try:
+                processed, next_sync_check = await _tick(auto_sync, next_sync_check)
+            except Exception:
+                if once:
+                    raise
+                # Worker jalan terus-menerus: satu putaran gagal tidak boleh menghentikan
+                # antrean job, pembaruan harian, dan alert. Job yang terputus dipulihkan oleh
+                # mekanisme lease/deadline di putaran berikutnya.
+                logger.exception("Putaran worker gagal; dicoba lagi")
+                await asyncio.sleep(ERROR_BACKOFF_SECONDS)
+                continue
             if once:
                 return
             await asyncio.sleep(1 if processed else IDLE_SLEEP_SECONDS)
