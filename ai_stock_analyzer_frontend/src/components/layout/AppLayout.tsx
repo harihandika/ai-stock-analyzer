@@ -376,7 +376,10 @@ export function AppLayout({ children }: AppLayoutProps) {
                         onClick={() => {
                           setIsSearchOpen(false);
                           setSearchQuery("");
-                          router.push("/stock/" + encodeURIComponent(ticker));
+                          // ?ambil=1: halaman saham langsung mengambil data bila belum tersimpan.
+                          router.push(
+                            "/stock/" + encodeURIComponent(ticker) + "?ambil=1",
+                          );
                         }}
                       >
                         Ambil data {ticker} · {label}

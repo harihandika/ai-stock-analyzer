@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -44,6 +44,20 @@ const numeric = (v: string | number | null) => (v == null ? null : Number(v));
 // A 404 only means the ticker has not been fetched yet; that is an empty state, not an error.
 const notStored = (reason: unknown) =>
   isAxiosError(reason) && reason.response?.status === 404;
+// Membaca lalu menghapus ?ambil=1 dari URL; true hanya sekali per kunjungan.
+// Dibaca dari window.location agar halaman tidak butuh Suspense untuk useSearchParams.
+const takeAutoFetchFlag = () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("ambil") !== "1") return false;
+  params.delete("ambil");
+  const query = params.toString();
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname + (query ? "?" + query : ""),
+  );
+  return true;
+};
 const JOB_STATUS: Record<string, string> = {
   queued: "Dalam antrean; Anda dapat meninggalkan halaman",
   syncing: "Mengambil data pasar",
@@ -229,6 +243,17 @@ function StockDetail({ ticker }: { ticker: string }) {
       setStage("");
     }
   };
+  // Dari pencarian "Ambil data …" (?ambil=1): ambil data sekali tanpa klik kedua.
+  // Timer memulai sync di luar badan effect, dan flag baru dipakai saat timer jalan
+  // sehingga effect ganda StrictMode tidak membuang permintaan.
+  const autoFetch = useEffectEvent(() => {
+    if (takeAutoFetchFlag() && missing && !stage) void sync(false);
+  });
+  useEffect(() => {
+    if (loading) return;
+    const timer = setTimeout(autoFetch, 0);
+    return () => clearTimeout(timer);
+  }, [loading]);
   const add = async () => {
     setAdding(true);
     try {

@@ -10,9 +10,11 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import AnalysisError, api_error
-from app.domain.models.models import AnalysisJob, User
+from app.domain.models.models import AnalysisJob, Stock, User
 from app.infrastructure.ai_client import ai_identity
+from app.infrastructure.market_data import market_identity
 from app.services.ai_service import PROMPT_VERSION
+from app.services.eod_sync import has_current_data
 from app.services.market_metadata import as_utc, utcnow
 
 ACTIVE = ("syncing", "calculating", "analyzing", "persisting")
@@ -212,17 +214,19 @@ async def process_one(factory):
                 user = await db.get(User, job.user_id)
                 if not user or not user.is_active:
                     raise AnalysisError("ACCOUNT_INACTIVE", "Akun tidak aktif.", status=403)
-                synced = await do_sync_stock(job.ticker, db, progress=stage)
+                stock = await db.get(Stock, job.ticker)
+                if has_current_data(stock, market_identity()):
+                    # Data sudah mencakup sesi final terakhir: sync ulang hanya membuang waktu.
+                    revision = stock.data_revision
+                else:
+                    synced = await do_sync_stock(job.ticker, db, progress=stage)
+                    metadata = synced.get("metadata") if isinstance(synced, dict) else None
+                    revision = (metadata or {}).get("data_revision") or ""
                 await stage("analyzing")
-                # Tiap percobaan menyinkronkan ulang, dan harga Yahoo yang disesuaikan dividen bisa
-                # berbeda tipis antar-permintaan sehingga revisi data berubah. Kunci per revisi
-                # membuat percobaan ulang menjadi permintaan sah (kuota percobaan gagal sudah
+                # Kunci per revisi: bila data berubah di antara percobaan (sesi baru atau koreksi
+                # provider), percobaan ulang menjadi permintaan sah (kuota percobaan gagal sudah
                 # dikembalikan), bukan IDEMPOTENCY_CONFLICT yang menutupi error aslinya.
-                metadata = synced.get("metadata") if isinstance(synced, dict) else None
-                revision = (metadata or {}).get("data_revision") or ""
-                result = await execute_analysis(
-                    job.ticker, db, user, f"job-{job.id}-{revision}"
-                )
+                result = await execute_analysis(job.ticker, db, user, f"job-{job.id}-{revision}")
                 await stage("persisting")
                 await db.execute(
                     update(AnalysisJob)

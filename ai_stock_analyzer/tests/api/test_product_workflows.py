@@ -37,6 +37,23 @@ PLAN = {
 
 
 @pytest.mark.asyncio
+async def test_plan_calculation_does_not_need_narrative_but_saving_does(client, db_session):
+    """Lot bisa dihitung sebelum alasan ditulis; rencana yang disimpan tetap wajib beralasan."""
+    await seed_market(db_session)
+    headers = await login(client, "plan-draft@example.com")
+    numbers = {k: v for k, v in PLAN.items() if k not in ("horizon", "reason", "invalidation")}
+    calculated = await client.post("/api/v1/trade-plans/calculate", headers=headers, json=numbers)
+    assert calculated.status_code == 200, calculated.text
+    assert calculated.json()["lots"] == 20
+    assert (
+        await client.post("/api/v1/trade-plans", headers=headers, json=numbers)
+    ).status_code == 422
+    assert (
+        await client.post("/api/v1/trade-plans", headers=headers, json={**PLAN, "reason": ""})
+    ).status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_plan_risk_versions_and_two_account_privacy(client, db_session):
     await seed_market(db_session)
     owner, other = (

@@ -69,7 +69,9 @@ class PresetCreate(StrictInput):
     criteria: ScreenCriteria
 
 
-class PlanInput(StrictInput):
+class PlanCalculation(StrictInput):
+    """Angka yang dibutuhkan untuk menghitung risiko dan lot; narasi baru wajib saat disimpan."""
+
     ticker: str = Field(min_length=1, max_length=20)
     currency: Literal["IDR", "USD"]
     entry_low: float = Field(gt=0, allow_inf_nan=False)
@@ -83,9 +85,10 @@ class PlanInput(StrictInput):
     buy_fee_bps: float = Field(default=0, ge=0, le=1000, allow_inf_nan=False)
     sell_fee_bps: float = Field(default=0, ge=0, le=1000, allow_inf_nan=False)
     slippage_bps: float = Field(default=0, ge=0, le=1000, allow_inf_nan=False)
-    horizon: str = Field(min_length=1, max_length=200)
-    reason: str = Field(min_length=1, max_length=2000)
-    invalidation: str = Field(min_length=1, max_length=2000)
+    # Tidak dipakai dalam perhitungan; boleh ikut dikirim dari formulir yang sama atau kosong.
+    horizon: str | None = Field(default=None, max_length=200)
+    reason: str | None = Field(default=None, max_length=2000)
+    invalidation: str | None = Field(default=None, max_length=2000)
 
     @model_validator(mode="after")
     def prices(self):
@@ -94,6 +97,12 @@ class PlanInput(StrictInput):
         ):
             raise ValueError("Gunakan stop < entry < target dan entry di dalam area entry.")
         return self
+
+
+class PlanInput(PlanCalculation):
+    horizon: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=2000)
+    invalidation: str = Field(min_length=1, max_length=2000)
 
 
 class PlanUpdate(PlanInput):

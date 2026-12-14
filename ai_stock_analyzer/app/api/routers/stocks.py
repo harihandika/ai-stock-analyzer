@@ -213,6 +213,62 @@ async def sync_stock_data(
         ) from exc
 
 
+PRICE_COLUMNS = ["open", "high", "low", "close", "volume"]
+# Yahoo menghitung ulang faktor penyesuaian dividen di setiap permintaan, sehingga harga lama
+# bisa bergeser tanpa perubahan nyata (2952.1621 vs 2952.1619). Koreksi sungguhan minimal satu
+# fraksi harga dan penyesuaian dividen baru menggeser seluruh histori jauh di atas batas ini.
+STORED_PRICE_RTOL = 1e-6
+STORED_PRICE_ATOL = 1e-4  # satu digit terakhir presisi penyimpanan
+
+
+async def keep_stored_prices(db: AsyncSession, ticker: str, df: pd.DataFrame) -> pd.DataFrame:
+    """Pakai harga tersimpan untuk hari yang hanya bergeser karena galat float provider.
+
+    Tanpa ini revisi data berubah di setiap sync, sehingga cache analisis AI tidak terpakai,
+    rencana transaksi ikut ditandai usang, dan job yang diulang bisa memotong kuota dua kali.
+    """
+    rows = (
+        await db.execute(
+            select(
+                DailyPrice.trading_date,
+                DailyPrice.open,
+                DailyPrice.high,
+                DailyPrice.low,
+                DailyPrice.close,
+                DailyPrice.volume,
+            ).where(DailyPrice.stock_ticker == ticker)
+        )
+    ).all()
+    if not rows:
+        return df
+
+    def day_key(column):
+        # Provider memberi date, mock/test bisa Timestamp: samakan seperti history_revision.
+        return pd.to_datetime(column).dt.strftime("%Y-%m-%d")
+
+    stored = pd.DataFrame(rows, columns=["trading_date", *PRICE_COLUMNS])
+    stored["trading_date"] = day_key(stored["trading_date"])
+    fresh = df[["trading_date", *PRICE_COLUMNS]].assign(trading_date=day_key(df["trading_date"]))
+    merged = fresh.merge(stored, on="trading_date", how="left", suffixes=("", "_stored"))
+    if len(merged) != len(df):
+        return df
+    same = np.ones(len(df), dtype=bool)
+    for col in PRICE_COLUMNS:
+        same &= np.isclose(
+            merged[col].astype(float),
+            merged[f"{col}_stored"].astype(float),
+            rtol=STORED_PRICE_RTOL,
+            atol=STORED_PRICE_ATOL,
+        )
+    if not same.any():
+        return df
+    out = df.copy()
+    for col in PRICE_COLUMNS[:4]:
+        out.loc[same, col] = merged.loc[same, f"{col}_stored"].astype(float).to_numpy()
+    out.loc[same, "volume"] = merged.loc[same, "volume_stored"].astype("int64").to_numpy()
+    return out
+
+
 async def do_sync_stock(ticker: str, db: AsyncSession, *, progress=None):
     """Core logic for syncing stock data, safe to call from background tasks."""
     ticker_upper = ticker.upper()
@@ -262,7 +318,12 @@ async def do_sync_stock(ticker: str, db: AsyncSession, *, progress=None):
     # Rapikan sisa galat pembulatan agar candle tersimpan selalu konsisten (low <= body <= high).
     df["low"] = np.minimum(df["low"], body_low)
     df["high"] = np.maximum(df["high"], body_high)
+    # Presisi yang sama dengan kolom Numeric(15, 4), sehingga revisi menggambarkan persis harga
+    # yang tersimpan. Pembulatan monoton, jadi urutan low <= body <= high tetap terjaga.
+    df[PRICE_COLUMNS[:4]] = df[PRICE_COLUMNS[:4]].round(4)
     df = df.sort_values("trading_date").reset_index(drop=True)
+    if stock:
+        df = await keep_stored_prices(db, ticker_upper, df)
     provenance = {
         "source": market_identity(),
         "price_adjustment": df.attrs.get("price_adjustment", "unknown"),

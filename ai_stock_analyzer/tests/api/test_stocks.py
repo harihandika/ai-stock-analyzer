@@ -114,6 +114,32 @@ async def test_sync_tolerates_float_rounding_but_rejects_broken_candles(
 
 
 @pytest.mark.asyncio
+async def test_resync_keeps_revision_unless_prices_really_change(client: AsyncClient):
+    """Yahoo menggeser harga yang disesuaikan dividen tipis di setiap permintaan (2952.1621 vs
+    2952.1619). Revisi data hanya boleh berubah bila harga benar-benar berubah."""
+    headers = {"Authorization": "Bearer " + await get_auth_token(client)}
+    base = _history_with_bad_candle(0)
+    price_columns = ["open", "high", "low", "close"]
+
+    async def sync(frame):
+        with (
+            patch("app.api.routers.stocks.fetch_stock_info_async", return_value={}),
+            patch("app.api.routers.stocks.fetch_stock_history_async", return_value=frame),
+        ):
+            response = await client.post("/api/v1/stocks/BBCA.JK/sync", headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()["metadata"]["data_revision"]
+
+    first = await sync(base.copy())
+    drifted = base.copy()
+    drifted[price_columns] = drifted[price_columns] - 0.0002
+    assert await sync(drifted) == first
+    adjusted = base.copy()
+    adjusted[price_columns] = adjusted[price_columns] * 0.99  # penyesuaian dividen baru
+    assert await sync(adjusted) != first
+
+
+@pytest.mark.asyncio
 async def test_get_stocks_list_after_sync(client: AsyncClient):
     """Test get stocks list setelah ada data yang disync."""
     mock_info = {

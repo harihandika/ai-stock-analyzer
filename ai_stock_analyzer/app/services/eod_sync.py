@@ -62,6 +62,18 @@ def needs_sync(stock, now) -> bool:
     return fetched is None or pd.Timestamp(fetched) < final_at
 
 
+def has_current_data(stock, source, now=None) -> bool:
+    """True bila data tersimpan dari `source` sudah mencakup sesi final terakhir.
+
+    Job analisis memakai ini untuk melewati sync 5 tahun yang tidak akan membawa data baru.
+    """
+    if not stock or not stock.data_revision or stock.data_fetched_at is None:
+        return False
+    if stock.market_source != source:
+        return False
+    return not needs_sync(stock, pd.Timestamp(now or utcnow()))
+
+
 async def next_due_ticker(db, now=None):
     now = pd.Timestamp(now or utcnow())
     stocks = (await db.scalars(select(Stock).where(Stock.is_active.is_(True)))).all()

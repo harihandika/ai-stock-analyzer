@@ -1173,7 +1173,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PlanInput'
+              $ref: '#/components/schemas/PlanCalculation'
         required: true
       responses:
         '200':
@@ -2415,6 +2415,106 @@ components:
       - current_password
       - new_password
       title: PasswordChange
+    PlanCalculation:
+      properties:
+        ticker:
+          type: string
+          maxLength: 20
+          minLength: 1
+          title: Ticker
+        currency:
+          type: string
+          enum:
+          - IDR
+          - USD
+          title: Currency
+        entry_low:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Entry Low
+        entry_high:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Entry High
+        entry:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Entry
+        stop:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Stop
+        target:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Target
+        capital:
+          type: number
+          maximum: 1000000000000000.0
+          exclusiveMinimum: 0.0
+          title: Capital
+        risk_pct:
+          type: number
+          maximum: 100.0
+          exclusiveMinimum: 0.0
+          title: Risk Pct
+        lot_size:
+          type: integer
+          maximum: 100000.0
+          minimum: 1.0
+          title: Lot Size
+        buy_fee_bps:
+          type: number
+          maximum: 1000.0
+          minimum: 0.0
+          title: Buy Fee Bps
+          default: 0
+        sell_fee_bps:
+          type: number
+          maximum: 1000.0
+          minimum: 0.0
+          title: Sell Fee Bps
+          default: 0
+        slippage_bps:
+          type: number
+          maximum: 1000.0
+          minimum: 0.0
+          title: Slippage Bps
+          default: 0
+        horizon:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Horizon
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Reason
+        invalidation:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Invalidation
+      additionalProperties: false
+      type: object
+      required:
+      - ticker
+      - currency
+      - entry_low
+      - entry_high
+      - entry
+      - stop
+      - target
+      - capital
+      - risk_pct
+      - lot_size
+      title: PlanCalculation
+      description: Angka yang dibutuhkan untuk menghitung risiko dan lot; narasi baru
+        wajib saat disimpan.
     PlanInput:
       properties:
         ticker:

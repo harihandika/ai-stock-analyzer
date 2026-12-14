@@ -807,6 +807,9 @@ type Plan = {
     };
   };
 };
+// Kolom teks yang hanya wajib saat rencana disimpan, tidak untuk menghitung lot.
+const NARRATIVE_FIELDS = ["horizon", "reason", "invalidation"];
+
 function Plans({ initialTicker }: { initialTicker: string }) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [editing, setEditing] = useState<Plan | null>(null);
@@ -824,18 +827,34 @@ function Plans({ initialTicker }: { initialTicker: string }) {
   }, [load]);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+      "value",
+    );
+    if (action === "calculate") {
+      // Tombol hitung memakai formNoValidate: angka tetap divalidasi di sini,
+      // sedangkan narasi baru wajib saat rencana disimpan.
+      const invalid = Array.from(form.elements).find(
+        (el): el is HTMLInputElement =>
+          el instanceof HTMLInputElement &&
+          !NARRATIVE_FIELDS.includes(el.name) &&
+          !el.checkValidity(),
+      );
+      if (invalid) {
+        invalid.reportValidity();
+        return;
+      }
+    }
+    const f = new FormData(form);
     const body: Record<string, string | number> = {};
-    const text = ["ticker", "currency", "horizon", "reason", "invalidation"];
+    const text = ["ticker", "currency", ...NARRATIVE_FIELDS];
     f.forEach((v, k) => {
+      if (action === "calculate" && NARRATIVE_FIELDS.includes(k)) return;
       body[k] = text.includes(k) ? String(v) : Number(v);
     });
     setBusy(true);
     setError("");
     try {
-      const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-        "value",
-      );
       if (action === "calculate")
         setCalculation(
           (await apiClient.post("/trade-plans/calculate", body)).data,
@@ -939,6 +958,7 @@ function Plans({ initialTicker }: { initialTicker: string }) {
         <button
           name="action"
           value="calculate"
+          formNoValidate
           disabled={busy}
           className={actionClass}
         >

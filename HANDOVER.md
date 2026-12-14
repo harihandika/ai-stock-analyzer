@@ -40,9 +40,9 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    - SQLite "database is locked" membuat worker mati saat sync ribuan baris. Sekarang WAL +
      `busy_timeout` 60 detik (`app/infrastructure/database.py`), dan worker mencatat error
      lalu lanjut (`app/worker/product_worker.py`).
-   - Yahoo mengirim harga disesuaikan yang berbeda tipis antar-permintaan, jadi revisi data
-     berubah saat job dicoba ulang dan menghasilkan `IDEMPOTENCY_CONFLICT` yang menutupi
-     error asli. Kunci percobaan job kini memuat revisi data (`app/services/jobs.py`).
+   - Revisi data yang berubah di antara percobaan job dulu menghasilkan `IDEMPOTENCY_CONFLICT`
+     yang menutupi error asli. Kunci percobaan job kini memuat revisi data
+     (`app/services/jobs.py`).
    - Kunci AI salah dulu tampil sebagai "tidak dapat dihubungi" dan dicoba ulang. Sekarang
      `AI_AUTH_FAILED` / `AI_MODEL_NOT_FOUND` (status 424, tidak dicoba ulang) dengan pesan
      yang menyebut variabel `.env` yang perlu diperiksa.
@@ -51,13 +51,27 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    `app/infrastructure/ai_client.py`): endpoint OpenAI Chat Completions apa pun lewat
    `OPENAI_BASE_URL` (wajib https), `OPENAI_API_KEY`, `OPENAI_MODEL`. Pemilik memakai gateway
    `https://api.xingchiapi.com/v1` dengan model `gpt-6.1-sol` (satu-satunya model yang bisa
-   dipakai di gateway itu); kuncinya belum diisi, jadi analisis AI belum pernah diuji nyata.
+   dipakai di gateway itu), tetapi gateway itu menolak aplikasi ini (lihat "Catatan penting").
    Permintaan memakai `response_format: json_object` tanpa `temperature`; bila gateway menolak
    salah satunya, sesuaikan di fungsi itu.
+7. Perbaikan dari uji alur di browser (14 Des 2026):
+   - Revisi data stabil: harga dibulatkan ke presisi penyimpanan (4 desimal), dan hari yang
+     hanya bergeser karena galat float Yahoo (mis. 2952.1621 vs 2952.1619) memakai harga
+     tersimpan (`keep_stored_prices` di `app/api/routers/stocks.py`, toleransi relatif 1e-6).
+     Revisi hanya berubah bila ada hari baru, koreksi, atau penyesuaian dividen baru. Efeknya:
+     cache analisis AI terpakai ulang, rencana transaksi tidak lagi ditandai usang tanpa sebab,
+     dan job yang diulang tidak memotong kuota dua kali. Revisi saham lama berubah sekali saat
+     sync pertama setelah perubahan ini.
+   - Job analisis melewati sync 5 tahun bila data dari provider aktif sudah mencakup sesi
+     final terakhir (`has_current_data` di `app/services/eod_sync.py`); job jadi ~5 detik.
+   - `POST /trade-plans/calculate` memakai skema `PlanCalculation`: horizon, alasan, dan kondisi
+     pembatalan opsional untuk menghitung lot, tetap wajib saat menyimpan rencana.
+   - Pilihan "Ambil data …" di pencarian membuka `/stock/<ticker>?ambil=1`, dan halaman saham
+     langsung mengambil data bila belum tersimpan (tanpa klik kedua).
 
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 145 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 150 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
@@ -72,8 +86,9 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
   untuk pengguna baru (404), jadi bawaan diganti. Gateway xingchiapi (poin 6) menolak aplikasi
   ini (`client_not_allowed`: hanya untuk klien coding interaktif), jadi tidak dipakai; jangan
   menyamar sebagai klien lain untuk melewatinya.
-- Revisi data masih berubah tiap sync karena harga Yahoo yang disesuaikan berbeda tipis; akibatnya
-  cache analisis AI jarang terpakai ulang. Kandidat perbaikan: bulatkan harga sebelum hitung revisi.
+- Uji alur lengkap di browser dengan data asli (14 Des 2026) lulus: daftar, dashboard, cari dan
+  ambil data, analisis AI, kuota, watchlist, screener, kalkulator lot, hapus akun. Sisa temuan
+  kecil: notifikasi di-poll dua kali per halaman, dan dashboard N+1 (rencana poin 4).
 - Di komputer pemilik, `.next` lama dari branch `main` membuat semua halaman 404; hapus `.next`
   bila itu terjadi lagi setelah pindah branch.
 - Untuk lokal cukup SQLite: `DATABASE_URL=sqlite+aiosqlite:///./pribadi.db` dan

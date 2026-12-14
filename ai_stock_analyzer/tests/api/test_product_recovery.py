@@ -49,8 +49,8 @@ async def test_retryable_job_uses_two_attempts_but_one_successful_quota(
 async def test_retry_after_data_revision_changes_is_not_an_idempotency_conflict(
     client, db_session, monkeypatch
 ):
-    """Yahoo can return slightly different adjusted prices on every sync, so a retry sees a new
-    data revision. The retry must run the analysis instead of failing as IDEMPOTENCY_CONFLICT."""
+    """A retry can see a new data revision (a new session or a provider correction between
+    attempts). The retry must run the analysis instead of failing as IDEMPOTENCY_CONFLICT."""
     from app.domain.models.models import Stock
 
     await seed_market(db_session)
@@ -60,6 +60,9 @@ async def test_retry_after_data_revision_changes_is_not_an_idempotency_conflict(
         headers=headers,
         json={"ticker": "BBCA.JK", "idempotency_key": "revision-changes"},
     )
+    # Data usang memaksa setiap percobaan menyinkronkan ulang (data terbaru melewati sync).
+    await db_session.execute(update(Stock).values(data_fetched_at=utcnow() - timedelta(days=30)))
+    await db_session.commit()
     revisions = iter(["a" * 64, "b" * 64])
 
     async def sync_with_new_revision(ticker, db, **_):
@@ -79,10 +82,54 @@ async def test_retry_after_data_revision_changes_is_not_an_idempotency_conflict(
     )
     await db_session.commit()
     await process_one(TestSessionLocal)
-    final = (await client.get("/api/v1/analysis/jobs/" + response.json()["id"], headers=headers))
+    final = await client.get("/api/v1/analysis/jobs/" + response.json()["id"], headers=headers)
     assert final.json()["status"] == "succeeded", final.json()
     me = (await client.get("/api/v1/auth/me", headers=headers)).json()
     assert me["quota_used"] == 1 and me["quota_reserved"] == 0
+    assert next(revisions, None) is None  # kedua percobaan benar-benar menyinkronkan ulang
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fetched_days_ago, source, should_sync",
+    [(0, "Yahoo Finance", False), (30, "Yahoo Finance", True), (0, "EODHD", True)],
+)
+async def test_job_syncs_only_when_stored_data_is_not_current(
+    client, db_session, monkeypatch, fetched_days_ago, source, should_sync
+):
+    """Data yang sudah mencakup sesi final terakhir dari provider aktif tidak diambil ulang."""
+    from app.domain.models.models import Stock
+
+    await seed_market(db_session)
+    await db_session.execute(
+        update(Stock).values(
+            data_fetched_at=utcnow() - timedelta(days=fetched_days_ago), market_source=source
+        )
+    )
+    await db_session.commit()
+    headers = await login(client)
+    response = await client.post(
+        "/api/v1/analysis/jobs",
+        headers=headers,
+        json={"ticker": "BBCA.JK", "idempotency_key": f"sync-{fetched_days_ago}-{source}"},
+    )
+
+    async def sync(ticker, db, **_):
+        stock = await db.get(Stock, ticker)
+        stock.market_source = "Yahoo Finance"
+        stock.data_fetched_at = utcnow()
+        await db.commit()
+        return {"metadata": {"data_revision": stock.data_revision}}
+
+    synced = AsyncMock(side_effect=sync)
+    monkeypatch.setattr("app.api.routers.stocks.do_sync_stock", synced)
+    monkeypatch.setattr(
+        "app.services.ai_service.call_claude_sonnet", AsyncMock(return_value=MODEL_RESPONSE)
+    )
+    await process_one(TestSessionLocal)
+    final = await client.get("/api/v1/analysis/jobs/" + response.json()["id"], headers=headers)
+    assert final.json()["status"] == "succeeded", final.json()
+    assert synced.await_count == (1 if should_sync else 0)
 
 
 @pytest.mark.asyncio
