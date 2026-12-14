@@ -5,9 +5,39 @@ import json
 from datetime import UTC, datetime
 from functools import lru_cache
 
+import numpy as np
 import pandas as pd
 
 from app.core.config import settings
+
+OHLC = ["open", "high", "low", "close"]
+
+
+def tidy_ohlcv(frame: pd.DataFrame) -> pd.DataFrame | None:
+    """Validasi histori OHLCV provider; None bila candle benar-benar rusak.
+
+    Harga yang disesuaikan dividen (auto_adjust) membawa galat pembulatan float, misalnya
+    high 7582.904297 vs close 7582.904297000001. Toleransi relatif 1e-9 menerima galat itu,
+    tetapi selisih rupiah/sen tetap ditolak. Sisa galat dirapikan sehingga candle yang
+    dikembalikan selalu konsisten (low <= open/close <= high). Dipakai sync dan backtest
+    agar keduanya menerima data yang sama.
+    """
+    body_low = frame[["open", "close"]].min(axis=1)
+    body_high = frame[["open", "close"]].max(axis=1)
+    tolerance = body_high.abs() * 1e-9
+    if (
+        not np.isfinite(frame[[*OHLC, "volume"]].to_numpy(dtype=float)).all()
+        or (frame[OHLC] <= 0).any().any()
+        or (frame["volume"] < 0).any()
+        or (frame["low"] > body_low + tolerance).any()
+        or (frame["high"] < body_high - tolerance).any()
+        or frame["trading_date"].duplicated().any()
+    ):
+        return None
+    tidy = frame.copy()
+    tidy["low"] = np.minimum(tidy["low"], body_low)
+    tidy["high"] = np.maximum(tidy["high"], body_high)
+    return tidy
 
 
 def history_revision(frame: pd.DataFrame, provenance: dict | None = None) -> str:
@@ -42,6 +72,38 @@ EXCHANGE_CALENDARS = {
 def calendar_for(exchange_name):
     """(kode exchange_calendars, timezone) atau None bila bursa tidak dikenal."""
     return EXCHANGE_CALENDARS.get((exchange_name or "").upper())
+
+
+# Dipakai bila delay publikasi belum diisi di .env.
+FALLBACK_DELAY_MINUTES = 120
+
+
+def publication_delay(stock=None) -> int:
+    for delay in (
+        getattr(stock, "publication_delay_minutes", None),
+        settings.EOD_PUBLICATION_DELAY_MINUTES,
+    ):
+        if delay is not None:
+            return delay
+    return FALLBACK_DELAY_MINUTES
+
+
+def session_is_final(timezone_name, day, now=None) -> bool:
+    """True bila `day` adalah sesi bursa (dikenali dari zona waktunya) yang sudah ditutup
+    dan melewati delay publikasi, sehingga bar hariannya tidak lagi parsial.
+
+    Zona waktu yang tidak dikenal atau hari tanpa sesi dianggap belum final.
+    """
+    code = next((c for c, tz in EXCHANGE_CALENDARS.values() if tz == timezone_name), None)
+    if code is None:
+        return False
+    try:
+        close = exchange_calendar(code, day.year).schedule["close"].get(pd.Timestamp(day))
+    except (ValueError, KeyError, IndexError):
+        return False
+    if close is None:
+        return False
+    return close + pd.Timedelta(minutes=publication_delay()) <= pd.Timestamp(now or utcnow())
 
 
 def session_status(stock, market_date, now=None):

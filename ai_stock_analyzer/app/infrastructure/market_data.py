@@ -16,6 +16,7 @@ import yfinance as yf
 
 from app.core.config import settings
 from app.core.errors import AnalysisError
+from app.services.market_metadata import session_is_final
 
 executor = ThreadPoolExecutor(max_workers=5)
 
@@ -115,6 +116,22 @@ async def _fetch_eodhd_history(ticker, period):
     return frame
 
 
+def completed_sessions(df: pd.DataFrame, now=None) -> pd.DataFrame:
+    """Buang bar sesi hari ini selama masih bisa parsial.
+
+    Bar hari ini disimpan hanya bila kalender bursa (dikenali dari zona waktu index)
+    menyatakan sesinya sudah ditutup dan melewati delay publikasi. Tanpa ini data
+    selalu tertinggal satu sesi pada malam hari dan tampil "Data lama".
+    """
+    tz = df.index.tz or UTC
+    now = pd.Timestamp(now or datetime.now(UTC))
+    today = now.tz_convert(tz).date()
+    dates = df.index.date
+    if session_is_final(str(tz), today, now):
+        return df[dates <= today]
+    return df[dates < today]
+
+
 def _fetch_history_sync(ticker: str, period: str = "1y") -> pd.DataFrame:
     """
     Fungsi sinkronus untuk mengunduh data riwayat dari yfinance.
@@ -129,9 +146,7 @@ def _fetch_history_sync(ticker: str, period: str = "1y") -> pd.DataFrame:
     if df.empty:
         return df
 
-    # A daily bar from today's session can still be partial. Publish completed days only.
-    session_today = datetime.now(df.index.tz or UTC).date()
-    df = df[df.index.date < session_today]
+    df = completed_sessions(df)
     if df.empty:
         return df
 

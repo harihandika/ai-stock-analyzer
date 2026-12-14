@@ -6,11 +6,11 @@ import uuid
 from datetime import timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import AnalysisError, api_error
-from app.domain.models.models import AnalysisJob, Stock, User
+from app.domain.models.models import AnalysisJob, DailyPrice, Stock, User
 from app.infrastructure.ai_client import ai_identity
 from app.infrastructure.market_data import market_identity
 from app.services.ai_service import PROMPT_VERSION
@@ -215,7 +215,12 @@ async def process_one(factory):
                 if not user or not user.is_active:
                     raise AnalysisError("ACCOUNT_INACTIVE", "Akun tidak aktif.", status=403)
                 stock = await db.get(Stock, job.ticker)
-                if has_current_data(stock, market_identity()):
+                market_date = await db.scalar(
+                    select(func.max(DailyPrice.trading_date)).where(
+                        DailyPrice.stock_ticker == job.ticker
+                    )
+                )
+                if has_current_data(stock, market_identity(), market_date):
                     # Data sudah mencakup sesi final terakhir: sync ulang hanya membuang waktu.
                     revision = stock.data_revision
                 else:

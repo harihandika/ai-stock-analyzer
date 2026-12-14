@@ -14,7 +14,8 @@ from app.infrastructure.ai_client import call_analysis_model as call_claude_sonn
 from app.services.market_metadata import as_utc, utcnow
 from app.services.prompt_builder import build_analysis_prompt
 
-PROMPT_VERSION = "technical-r1-v1"
+# Naikkan bila prompt berubah: cache analisis dan sidik jari job memakai nilai ini.
+PROMPT_VERSION = "technical-r1-v2"
 
 
 def result_payload(record, *, cached=False):

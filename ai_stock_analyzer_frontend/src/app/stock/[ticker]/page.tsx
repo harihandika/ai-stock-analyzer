@@ -58,6 +58,15 @@ const takeAutoFetchFlag = () => {
   );
   return true;
 };
+// Sync menyimpan histori 5 tahun dan grafik memuat sampai 1825 baris.
+const RANGE_MONTHS: Record<string, number> = {
+  "1M": 1,
+  "3M": 3,
+  "6M": 6,
+  "1Y": 12,
+  "3Y": 36,
+  "5Y": 60,
+};
 const JOB_STATUS: Record<string, string> = {
   queued: "Dalam antrean; Anda dapat meninggalkan halaman",
   syncing: "Mengambil data pasar",
@@ -267,10 +276,7 @@ function StockDetail({ ticker }: { ticker: string }) {
     }
   };
   const cutoff = new Date(chart.at(-1)?.time || "1970-01-01");
-  cutoff.setUTCMonth(
-    cutoff.getUTCMonth() -
-      ({ "1M": 1, "3M": 3, "6M": 6, "1Y": 12 }[range] || 12),
-  );
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - (RANGE_MONTHS[range] || 12));
   const visible = chart.filter((p) => new Date(p.time) >= cutoff);
   return (
     <AppLayout>
@@ -422,7 +428,7 @@ function StockDetail({ ticker }: { ticker: string }) {
                   className="flex flex-wrap gap-2 mb-4"
                   aria-label="Rentang grafik harian"
                 >
-                  {["1M", "3M", "6M", "1Y"].map((r) => (
+                  {Object.keys(RANGE_MONTHS).map((r) => (
                     <button
                       key={r}
                       aria-pressed={range === r}

@@ -75,9 +75,12 @@ export function StockChart({ data, width = 0, height = 400 }: StockChartProps) {
         vertLines: { color: "rgba(255,255,255,0.05)" },
         horzLines: { color: "rgba(255,255,255,0.05)" },
       },
+      // Roda mouse menggulir halaman, bukan zoom grafik: grafik setinggi layar membuat
+      // pengguna "terjebak". Zoom tetap lewat tombol rentang, pinch, atau tarik sumbu.
       handleScale: {
-        mouseWheel: true,
+        mouseWheel: false,
         pinch: true,
+        axisPressedMouseMove: true,
       },
       handleScroll: {
         mouseWheel: false,

@@ -19,6 +19,7 @@ from app.domain.schemas.product import (
 )
 from app.services.ai_service import result_payload
 from app.services.exports import analysis_pdf, csv_response
+from app.services.market_metadata import as_utc
 from app.services.research import screen
 
 router = APIRouter(tags=["Research"])
@@ -234,7 +235,8 @@ async def backtest_history(
             {
                 "id": str(r.id),
                 "ticker": r.ticker,
-                "created_at": r.created_at,
+                # SQLite mengembalikan waktu server_default tanpa zona; nilainya UTC.
+                "created_at": as_utc(r.created_at),
                 "parameters": r.result.get("effective_parameters"),
                 "total_trades": r.result.get("total_trades"),
                 "net_return_pct": r.result.get("net_return_pct"),

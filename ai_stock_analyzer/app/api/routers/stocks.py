@@ -50,7 +50,13 @@ from app.infrastructure.market_data import (
     market_identity,
 )
 from app.services.indicator_engine import calculate_indicators, detect_vpa_signals
-from app.services.market_metadata import as_utc, history_revision, metadata, utcnow
+from app.services.market_metadata import (
+    as_utc,
+    history_revision,
+    metadata,
+    tidy_ohlcv,
+    utcnow,
+)
 from app.services.pattern_engine import (
     detect_bull_flag,
     detect_confirmed_swings,
@@ -295,29 +301,15 @@ async def do_sync_stock(ticker: str, db: AsyncSession, *, progress=None):
             stage="syncing",
             retryable=True,
         )
-    body_low = df[["open", "close"]].min(axis=1)
-    body_high = df[["open", "close"]].max(axis=1)
-    # Harga yang disesuaikan dividen (auto_adjust) membawa galat pembulatan float, misalnya
-    # high 7582.904297 vs close 7582.904297000001. Toleransi relatif 1e-9 menerima galat itu,
-    # tetapi candle yang benar-benar rusak (selisih rupiah/sen) tetap ditolak.
-    tolerance = body_high.abs() * 1e-9
-    if (
-        not np.isfinite(df[required].to_numpy(dtype=float)).all()
-        or (df[["open", "high", "low", "close"]] <= 0).any().any()
-        or (df["volume"] < 0).any()
-        or (df["low"] > body_low + tolerance).any()
-        or (df["high"] < body_high - tolerance).any()
-        or df["trading_date"].duplicated().any()
-    ):
+    tidy = tidy_ohlcv(df)
+    if tidy is None:
         raise api_error(
             "MARKET_INVALID_DATA",
             "Histori provider tidak valid; data terakhir dipertahankan.",
             status=502,
             stage="syncing",
         )
-    # Rapikan sisa galat pembulatan agar candle tersimpan selalu konsisten (low <= body <= high).
-    df["low"] = np.minimum(df["low"], body_low)
-    df["high"] = np.maximum(df["high"], body_high)
+    df = tidy
     # Presisi yang sama dengan kolom Numeric(15, 4), sehingga revisi menggambarkan persis harga
     # yang tersimpan. Pembulatan monoton, jadi urutan low <= body <= high tetap terjaga.
     df[PRICE_COLUMNS[:4]] = df[PRICE_COLUMNS[:4]].round(4)

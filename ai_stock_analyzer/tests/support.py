@@ -4,7 +4,9 @@ from app.domain.models.models import DailyPrice, Stock, TechnicalIndicator
 from app.services.market_metadata import utcnow
 
 
-async def seed_market(db, ticker="BBCA.JK", revision="revision-1", currency="IDR"):
+async def seed_market(db, ticker="BBCA.JK", revision="revision-1", currency="IDR", end=None):
+    """60 hari harga + indikator; berakhir 2025-03-01, atau pada `end` bila diberikan."""
+    start = date(2025, 1, 1) if end is None else end - timedelta(days=59)
     stock = Stock(
         ticker=ticker,
         company_name="Bank Test",
@@ -16,7 +18,7 @@ async def seed_market(db, ticker="BBCA.JK", revision="revision-1", currency="IDR
     )
     db.add(stock)
     for i in range(60):
-        day = date(2025, 1, 1) + timedelta(days=i)
+        day = start + timedelta(days=i)
         db.add(
             DailyPrice(
                 stock_ticker=ticker,

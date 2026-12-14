@@ -68,10 +68,28 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
      pembatalan opsional untuk menghitung lot, tetap wajib saat menyimpan rencana.
    - Pilihan "Ambil data …" di pencarian membuka `/stock/<ticker>?ambil=1`, dan halaman saham
      langsung mengambil data bila belum tersimpan (tanpa klik kedua).
+8. Perbaikan dari uji sebagai pengguna (14 Des 2026):
+   - Backtest gagal di data asli ("Data historis tidak valid") karena validator OHLC di
+     `app/worker/backtester.py` tanpa toleransi float. Sync dan backtest kini memakai satu
+     fungsi `tidy_ohlcv` di `app/services/market_metadata.py`.
+   - Bar sesi hari ini dulu selalu dibuang saat fetch Yahoo, sehingga setiap malam data
+     tertinggal satu sesi ("Data lama") dan analisis AI memakai data kemarin. Sekarang
+     `completed_sessions` di `app/infrastructure/market_data.py` menyimpannya setelah
+     penutupan + delay publikasi menurut kalender bursa.
+   - Data dianggap terkini hanya bila bar terakhir yang tersimpan mencakup sesi final
+     (`has_current_data` / `needs_sync` di `app/services/eod_sync.py`). Bila provider telat
+     memuat sesi itu, worker mencoba lagi tiap jam selama 12 jam, dan job analisis selalu sync.
+   - Prompt AI `technical-r1-v2`: faktor pendukung/penyangkal relatif terhadap rekomendasi
+     (untuk WAIT, pendukung = alasan menunggu), horizon berbahasa Indonesia, dan WAIT/HOLD
+     diakhiri kondisi yang akan mengubah pandangan.
+   - Waktu run backtest kini dikirim dengan zona UTC (dulu tampil 7 jam lebih awal).
+   - Frontend: grafik 3Y/5Y; roda mouse di atas grafik menggulir halaman (zoom lewat pinch
+     atau seret sumbu); entry rencana terisi dari penutupan terakhir; label alert dan
+     notifikasi berbahasa Indonesia.
 
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 150 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 156 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
@@ -104,4 +122,11 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    menggagalkan evaluasi alert.
 3. Sinyal exit/SELL dan level entry/TP/SL otomatis dari support/resistance dan ATR,
    terisi ke Rencana Transaksi (`app/services/trade_plans.py`, halaman `/research?tab=plans`).
-4. Lainnya: dashboard N+1 (`/price` per saham), data fundamental, lockfile `uv lock`.
+4. Temuan uji pengguna yang belum dikerjakan:
+   - AI hanya menerima 10 hari harga dan 5 hari indikator; WAIT belum memberi level harga.
+   - Rencana transaksi tidak otomatis membuat alert; alert hanya di aplikasi.
+   - Watchlist tanpa label sinyal AI terakhir; belum ada rekam jejak akurasi AI.
+   - Reset kata sandi butuh SMTP; belum ada skrip reset lewat CLI.
+   - Teks Free/Premium, statistik dashboard yang memenuhi layar ponsel, belum ada onboarding.
+   - Provider EODHD masih selalu berhenti di hari kemarin (`_fetch_eodhd_history`).
+5. Lainnya: dashboard N+1 (`/price` per saham), data fundamental, lockfile `uv lock`.

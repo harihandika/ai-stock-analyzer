@@ -38,11 +38,11 @@ Your response MUST be ONLY a raw JSON object (without markdown code blocks) with
 {
     "wyckoff_phase": "String (e.g. 'Phase C (Spring)', 'Phase D (SOS)', or 'None')",
     "vpa_insight": "String (Brief 2-3 sentence analysis of Volume and Price action)",
-    "summary": "Concise technical summary in Indonesian",
-    "supporting_factors": ["Evidence from provided data"],
-    "opposing_factors": ["Contradictory evidence or missing data"],
+    "summary": "Concise technical summary in Indonesian. For WAIT or HOLD, end with the observable condition in the provided data that would change the view (e.g. close above EMA 200, a confirmed pattern)",
+    "supporting_factors": ["Evidence from the provided data that SUPPORTS the chosen recommendation. For WAIT these are the reasons to stay out now (e.g. a downtrend, no confirmed pattern)"],
+    "opposing_factors": ["Evidence that ARGUES AGAINST the chosen recommendation, or important missing data. For WAIT these are signs that could justify acting now (e.g. bullish signals); never repeat a reason to wait here"],
     "limitations": "Limits of the available technical data; no unsupported fundamental claims",
-    "horizon": "Daily technical / swing trading",
+    "horizon": "Teknikal harian / swing (beberapa hari sampai beberapa minggu)",
     "recommendation": "String (Exactly one of: 'BUY', 'HOLD', 'WAIT')",
     "confidence_score": 0.95 (Float between 0.0 and 1.0)
 }

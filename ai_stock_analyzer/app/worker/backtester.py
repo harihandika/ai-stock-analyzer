@@ -8,7 +8,7 @@ import pandas as pd
 
 from app.infrastructure.market_data import fetch_stock_history_async, market_identity
 from app.services.indicator_engine import calculate_indicators, detect_vpa_signals
-from app.services.market_metadata import history_revision
+from app.services.market_metadata import history_revision, tidy_ohlcv
 from app.services.pattern_engine import detect_confirmed_swings
 from app.services.smc_engine import detect_fvg, detect_structure_breaks
 from app.services.wyckoff_engine import detect_wyckoff_accumulation
@@ -66,16 +66,12 @@ class Backtester:
         required = ["open", "high", "low", "close", "volume"]
         if frame.empty or len(frame) < 60 or not set(required + ["trading_date"]).issubset(frame):
             return False
-        values = frame[required].to_numpy(dtype=float)
-        if (
-            not np.isfinite(values).all()
-            or (frame[required[:4]] <= 0).any().any()
-            or frame["trading_date"].duplicated().any()
-            or (frame["low"] > frame[["open", "close"]].min(axis=1)).any()
-            or (frame["high"] < frame[["open", "close"]].max(axis=1)).any()
-            or (frame["volume"] < 0).any()
-        ):
+        # Aturan yang sama dengan sync: galat float harga yang disesuaikan dividen diterima,
+        # candle yang benar-benar rusak ditolak.
+        tidy = tidy_ohlcv(frame)
+        if tidy is None:
             raise ValueError("Data OHLCV tidak valid.")
+        frame = tidy
         self.source = frame.attrs.get("source", market_identity())
         self.price_adjustment = frame.attrs.get("price_adjustment", "unknown")
         prepared = prepare_signals(frame)

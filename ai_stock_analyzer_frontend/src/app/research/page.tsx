@@ -6,6 +6,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import Link from "next/link";
@@ -14,7 +15,12 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { DataStatus } from "@/components/stock/DataStatus";
 import { apiClient, errorMessage } from "@/services/api";
 import { downloadResult } from "@/services/download";
-import { MarketMetadata, formatNumber, formatPrice } from "@/services/market";
+import {
+  MarketMetadata,
+  Quote,
+  formatNumber,
+  formatPrice,
+} from "@/services/market";
 
 const inputClass = "w-full rounded border border-slate-600 bg-slate-900 p-3";
 const actionClass =
@@ -589,6 +595,21 @@ type Job = {
   error: { message: string } | null;
   created_at: string;
 };
+// Kalimat untuk pengguna; API memakai kode (price/change_pct/signal, above/below).
+const describeRule = (r: Rule) => {
+  if (r.kind === "signal") return "Sinyal AI baru " + (r.signal || "");
+  const verb = r.direction === "above" ? "naik melewati" : "turun melewati";
+  return r.kind === "change_pct"
+    ? "Perubahan harian " + verb + " " + formatNumber(r.threshold) + "%"
+    : "Harga penutupan " + verb + " " + formatNumber(r.threshold, 0);
+};
+const describeNotice = (n: Notice) => {
+  if (n.kind === "signal") return "Sinyal AI " + n.value;
+  return n.kind === "change_pct"
+    ? "Perubahan harian " + formatNumber(n.value) + "%"
+    : "Harga penutupan " + formatNumber(n.value, 0);
+};
+
 function Monitoring({ initialTicker }: { initialTicker: string }) {
   const [rules, setRules] = useState<Rule[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -717,13 +738,13 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
           className="rounded border border-slate-700 p-4 space-y-2"
         >
           <p>
-            {r.ticker} · {r.kind} · {r.direction} · {r.signal || r.threshold} ·{" "}
-            {r.enabled ? "Aktif" : "Dijeda"}
+            <span className="font-semibold">{r.ticker}</span> ·{" "}
+            {describeRule(r)} · {r.enabled ? "Aktif" : "Dijeda"}
           </p>
-          <p>
+          <p className="text-sm text-slate-400">
             {r.baseline_established
-              ? "Baseline tersimpan"
-              : "Menunggu data lengkap dan kalender terverifikasi"}
+              ? "Dipantau: notifikasi muncul saat penutupan berikutnya memenuhi kondisi ini."
+              : "Menunggu pemeriksaan pertama oleh worker (butuh data harian terbaru)."}
           </p>
           <div className="flex gap-3">
             <button
@@ -752,7 +773,7 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
       {notices.map((n) => (
         <article key={n.id} className="border border-slate-700 rounded p-3">
           <Link className="underline" href={n.href}>
-            {n.ticker} · {n.kind} · {n.value} · Data {n.market_as_of}
+            {n.ticker} · {describeNotice(n)} · Data {n.market_as_of}
           </Link>
           <p>{n.is_read ? "Sudah dibaca" : "Belum dibaca"}</p>
           {!n.is_read && (
@@ -818,6 +839,8 @@ function Plans({ initialTicker }: { initialTicker: string }) {
   >(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lastClose, setLastClose] = useState<Quote | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const load = useCallback(
     () => apiClient.get("/trade-plans").then((r) => setPlans(r.data.data)),
     [],
@@ -825,6 +848,24 @@ function Plans({ initialTicker }: { initialTicker: string }) {
   useEffect(() => {
     void load().catch((e) => setError(errorMessage(e)));
   }, [load]);
+  useEffect(() => {
+    if (!initialTicker) return;
+    const controller = new AbortController();
+    apiClient
+      .get<Quote>("/stocks/" + encodeURIComponent(initialTicker) + "/price", {
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (data.current_price == null) return;
+        setLastClose(data);
+        // Titik awal saja: isi harga entry hanya bila pengguna belum mengetiknya.
+        const entry = formRef.current?.elements.namedItem("entry");
+        if (entry instanceof HTMLInputElement && !entry.value)
+          entry.value = String(data.current_price);
+      })
+      .catch(() => undefined); // Saham belum tersimpan: formulir tetap bisa diisi manual.
+    return () => controller.abort();
+  }, [initialTicker]);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -881,7 +922,7 @@ function Plans({ initialTicker }: { initialTicker: string }) {
     lot_size: initialTicker.endsWith(".JK") ? 100 : 1,
     entry_low: "",
     entry_high: "",
-    entry: "",
+    entry: lastClose?.current_price ?? "",
     stop: "",
     target: "",
     capital: 10000000,
@@ -911,7 +952,18 @@ function Plans({ initialTicker }: { initialTicker: string }) {
         awal 0 perlu Anda sesuaikan; 10 bps = 0,1%. Hanya simulasi long, tanpa
         pengiriman order broker.
       </p>
+      {lastClose && (
+        <p className="text-sm text-slate-300">
+          Penutupan terakhir {lastClose.ticker}:{" "}
+          {formatPrice(lastClose.current_price, lastClose.metadata.currency)}
+          {lastClose.metadata.market_as_of
+            ? " (" + lastClose.metadata.market_as_of + ")"
+            : ""}
+          . Harga entry diisi dari angka ini; sesuaikan sesuai rencana Anda.
+        </p>
+      )}
       <form
+        ref={formRef}
         key={editing?.id || "new"}
         onSubmit={submit}
         className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"

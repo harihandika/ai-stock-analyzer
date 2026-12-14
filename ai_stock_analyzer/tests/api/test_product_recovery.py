@@ -91,16 +91,23 @@ async def test_retry_after_data_revision_changes_is_not_an_idempotency_conflict(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "fetched_days_ago, source, should_sync",
-    [(0, "Yahoo Finance", False), (30, "Yahoo Finance", True), (0, "EODHD", True)],
+    "fetched_days_ago, source, has_latest_bar, should_sync",
+    [
+        (0, "Yahoo Finance", True, False),
+        # Diambil setelah sesi final, tetapi provider belum memuat sesi itu (publikasi telat).
+        (0, "Yahoo Finance", False, True),
+        (30, "Yahoo Finance", True, True),
+        (0, "EODHD", True, True),
+    ],
 )
 async def test_job_syncs_only_when_stored_data_is_not_current(
-    client, db_session, monkeypatch, fetched_days_ago, source, should_sync
+    client, db_session, monkeypatch, fetched_days_ago, source, has_latest_bar, should_sync
 ):
     """Data yang sudah mencakup sesi final terakhir dari provider aktif tidak diambil ulang."""
     from app.domain.models.models import Stock
 
-    await seed_market(db_session)
+    # Seri yang berakhir hari ini pasti mencakup sesi final terakhir menurut kalender.
+    await seed_market(db_session, end=utcnow().date() if has_latest_bar else None)
     await db_session.execute(
         update(Stock).values(
             data_fetched_at=utcnow() - timedelta(days=fetched_days_ago), market_source=source
@@ -111,7 +118,10 @@ async def test_job_syncs_only_when_stored_data_is_not_current(
     response = await client.post(
         "/api/v1/analysis/jobs",
         headers=headers,
-        json={"ticker": "BBCA.JK", "idempotency_key": f"sync-{fetched_days_ago}-{source}"},
+        json={
+            "ticker": "BBCA.JK",
+            "idempotency_key": f"sync-{fetched_days_ago}-{source}-{has_latest_bar}",
+        },
     )
 
     async def sync(ticker, db, **_):
@@ -192,6 +202,9 @@ async def test_backtest_run_and_export_are_stored_and_private(client, db_session
         and "trade" in exported.text
     )
     assert (await client.get("/api/v1/backtests", headers=other)).json()["pagination"]["total"] == 0
+    # Waktu run harus membawa zona (UTC); tanpa zona browser membacanya sebagai waktu lokal.
+    listed = (await client.get("/api/v1/backtests", headers=owner)).json()["data"][0]
+    assert listed["created_at"].endswith(("Z", "+00:00"))
 
 
 @pytest.mark.asyncio

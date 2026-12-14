@@ -164,3 +164,26 @@ def test_slippage_makes_buy_more_expensive_and_sell_less_valuable():
     assert (trade["buy_price"], trade["sell_price"]) == (101, 99)
     assert trade["gross_profit_pct"] == 0
     assert trade["profit_pct"] < 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("offset, accepted", [(1e-12 * 100, True), (0.5, False)])
+async def test_backtest_data_accepts_float_rounding_but_rejects_broken_candles(
+    monkeypatch, offset, accepted
+):
+    """Harga Yahoo yang disesuaikan dividen bisa high < close sebesar galat float. Backtest
+    memakai aturan yang sama dengan sync: galat itu diterima, candle rusak tetap ditolak."""
+    frame = history(400)
+    frame.loc[10, "high"] = frame.loc[10, "close"] - offset
+
+    async def fetch(*_args, **_kwargs):
+        return frame.copy()
+
+    monkeypatch.setattr("app.worker.backtester.fetch_stock_history_async", fetch)
+    backtester = Backtester("BBCA.JK", 1, 0.1, 0.05)
+    if accepted:
+        assert await backtester._fetch_and_prepare_data()
+        assert (backtester.df["high"] >= backtester.df[["open", "close"]].max(axis=1)).all()
+    else:
+        with pytest.raises(ValueError):
+            await backtester._fetch_and_prepare_data()

@@ -1,7 +1,8 @@
 """Daily auto-sync picks only stocks whose latest exchange session is final."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
+import pandas as pd
 import pytest
 from sqlalchemy import select
 
@@ -44,6 +45,66 @@ def test_idx_stock_waits_for_session_close_plus_delay():
 def test_weekend_does_not_resync_friday_data():
     assert not eod_sync.needs_sync(stock(fetched=FRI_FINAL), SATURDAY)
     assert eod_sync.needs_sync(stock(fetched=None), SATURDAY)
+
+
+def test_late_provider_data_is_rechecked_hourly_for_a_limited_window():
+    """Diambil setelah sesi final tetapi bar sesi itu belum ada: coba lagi tiap jam, lalu berhenti."""
+    item = stock(fetched=WED_EVENING)
+    tuesday, wednesday = date(2026, 12, 8), date(2026, 12, 9)
+    assert not eod_sync.needs_sync(item, datetime(2026, 12, 9, 11, 30, tzinfo=UTC), tuesday)
+    assert eod_sync.needs_sync(item, datetime(2026, 12, 9, 12, 5, tzinfo=UTC), tuesday)
+    assert not eod_sync.needs_sync(item, datetime(2026, 12, 9, 12, 5, tzinfo=UTC), wednesday)
+    # Lewat 12 jam dari sesi final (mis. libur yang tidak ada di kalender): berhenti mencoba.
+    assert not eod_sync.needs_sync(item, datetime(2026, 12, 9, 23, 30, tzinfo=UTC), tuesday)
+    # Tanpa tanggal bar, perilaku lama: hanya waktu fetch yang dipakai.
+    assert not eod_sync.needs_sync(item, datetime(2026, 12, 9, 12, 5, tzinfo=UTC))
+
+
+@pytest.mark.asyncio
+async def test_sync_next_due_rechecks_stock_missing_the_final_session(db_session, monkeypatch):
+    from app.domain.models.models import DailyPrice
+
+    db_session.add(stock("BBCA.JK", fetched=WED_EVENING))
+    db_session.add(
+        DailyPrice(
+            stock_ticker="BBCA.JK",
+            trading_date=date(2026, 12, 8),
+            open=100,
+            high=110,
+            low=90,
+            close=105,
+            volume=1000,
+        )
+    )
+    await db_session.commit()
+    calls = []
+
+    async def fake_sync(ticker, db, **_):
+        calls.append(ticker)
+
+    monkeypatch.setattr("app.api.routers.stocks.do_sync_stock", fake_sync)
+    assert await eod_sync.sync_next_due(TestSessionLocal, WED_EVENING) is None
+    later = datetime(2026, 12, 9, 12, 5, tzinfo=UTC)
+    assert await eod_sync.sync_next_due(TestSessionLocal, later) == "BBCA.JK"
+    assert calls == ["BBCA.JK"]
+
+
+def test_today_bar_is_kept_only_once_the_session_is_final(monkeypatch):
+    """Bar hari ini disimpan setelah penutupan + delay; sebelumnya masih bisa parsial."""
+    from app.core.config import settings
+    from app.infrastructure.market_data import completed_sessions
+
+    monkeypatch.setattr(settings, "EOD_PUBLICATION_DELAY_MINUTES", 120)
+    index = pd.DatetimeIndex(["2026-12-08", "2026-12-09"])
+    frame = pd.DataFrame({"Close": [100.0, 101.0]}, index=index.tz_localize("Asia/Jakarta"))
+    closed_before_delay = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
+    assert list(completed_sessions(frame, WED_MORNING)["Close"]) == [100.0]
+    assert list(completed_sessions(frame, closed_before_delay)["Close"]) == [100.0]
+    assert list(completed_sessions(frame, WED_EVENING)["Close"]) == [100.0, 101.0]
+    # Zona waktu tanpa kalender yang dikenal tetap konservatif: bar hari ini dibuang.
+    other = pd.DataFrame({"Close": [100.0, 101.0]}, index=index.tz_localize("Europe/London"))
+    evening = datetime(2026, 12, 9, 22, 0, tzinfo=UTC)
+    assert list(completed_sessions(other, evening)["Close"]) == [100.0]
 
 
 def test_unknown_exchange_refreshes_at_most_daily():
@@ -91,7 +152,9 @@ async def test_set_tier_script_upgrades_owner_case_insensitively(db_session):
     from app.domain.models.models import User
     from scripts.set_tier import set_tier
 
-    db_session.add(User(email="Owner@example.com", password_hash=hash_password("x" * 12), full_name="Owner"))
+    db_session.add(
+        User(email="Owner@example.com", password_hash=hash_password("x" * 12), full_name="Owner")
+    )
     await db_session.commit()
 
     assert await set_tier("owner@EXAMPLE.com", "premium", TestSessionLocal)
