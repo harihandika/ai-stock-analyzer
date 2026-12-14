@@ -1,6 +1,7 @@
 # AI Stock Analyzer - Handover
 
-Status per 14 Desember 2026, branch `claude/audit-kesiapan-pasar` (belum digabung ke `main`).
+Status per 14 Desember 2026, di `main` (branch `claude/audit-kesiapan-pasar` sudah digabung
+fast-forward ke `main`; kerja baru langsung dari `main` atau branch baru darinya).
 
 ## Tujuan saat ini
 
