@@ -1,0 +1,2 @@
+# Skrip batch Windows harus CRLF agar label dan goto terbaca benar oleh cmd.
+*.bat text eol=crlf

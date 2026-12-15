@@ -1163,6 +1163,37 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - OAuth2PasswordBearer: []
+  /api/v1/trade-plans/levels:
+    get:
+      tags:
+      - Trade plans
+      summary: Levels
+      description: Saran entry/stop/target dari support-resistance dan ATR (deterministik,
+        bukan AI).
+      operationId: levels_api_v1_trade_plans_levels_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: ticker
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 20
+          title: Ticker
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/trade-plans/calculate:
     post:
       tags:
@@ -1422,8 +1453,15 @@ components:
             - BUY
             - HOLD
             - WAIT
+            - SELL
           - type: 'null'
           title: Signal
+        note:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Note
       additionalProperties: false
       type: object
       required:
@@ -1474,8 +1512,15 @@ components:
             - BUY
             - HOLD
             - WAIT
+            - SELL
           - type: 'null'
           title: Signal
+        note:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Note
         id:
           type: string
           format: uuid
@@ -1539,6 +1584,7 @@ components:
           - BUY
           - HOLD
           - WAIT
+          - SELL
           title: Recommendation
         confidence_score:
           type: integer
@@ -2660,6 +2706,11 @@ components:
           type: string
           format: date-time
           title: Updated At
+        status:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Status
       type: object
       required:
       - id

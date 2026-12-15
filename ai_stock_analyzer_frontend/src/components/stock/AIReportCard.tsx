@@ -1,5 +1,17 @@
 import { Analysis } from "@/services/market";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+
+const SIGNAL_STYLE: Record<string, string> = {
+  BUY: "text-emerald-400",
+  SELL: "text-rose-400",
+};
+const SIGNAL_MEANING: Record<string, string> = {
+  BUY: "Setup beli terkonfirmasi",
+  HOLD: "Tahan posisi yang sudah ada",
+  WAIT: "Belum ada setup; jangan masuk dulu",
+  SELL: "Keluar atau hindari (bukan short selling)",
+};
+
 export function AIReportCard({ analysis }: { analysis: Analysis | null }) {
   const signal = analysis?.ai_recommendation;
   return (
@@ -19,13 +31,16 @@ export function AIReportCard({ analysis }: { analysis: Analysis | null }) {
               </p>
             )}
             <div className="flex justify-between gap-4">
-              <strong
-                className={
-                  signal === "BUY" ? "text-emerald-400" : "text-amber-300"
-                }
-              >
-                {signal}
-              </strong>
+              <span>
+                <strong className={SIGNAL_STYLE[signal] || "text-amber-300"}>
+                  {signal}
+                </strong>
+                {SIGNAL_MEANING[signal] && (
+                  <span className="ml-2 text-sm text-slate-300">
+                    {SIGNAL_MEANING[signal]}
+                  </span>
+                )}
+              </span>
               <span>
                 Skor model:{" "}
                 {analysis.confidence_score == null

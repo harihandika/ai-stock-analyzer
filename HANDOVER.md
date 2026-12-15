@@ -86,6 +86,26 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    - Frontend: grafik 3Y/5Y; roda mouse di atas grafik menggulir halaman (zoom lewat pinch
      atau seret sumbu); entry rencana terisi dari penutupan terakhir; label alert dan
      notifikasi berbahasa Indonesia.
+9. Rencana berikutnya poin 1-3 (15 Des 2026):
+   - `start.bat` di root repo: cek venv, `.env`, npm, dan port 8000/3000, lalu
+     `alembic upgrade head`, membuka jendela "AI Stock - Backend/Worker/Frontend", menunggu
+     keduanya merespons (curl.exe), lalu membuka browser. Opsi `prod` dan `nobrowser`.
+     Jangan memakai `Invoke-WebRequest` PowerShell 5.1 untuk menunggu: halaman `next dev`
+     besar membuatnya habis waktu terus. Saat diuji dari alat otomatis, pipe/`Start-Process
+     -Wait` ikut menunggu jendela anak; itu bukan bug skrip.
+   - Telegram (`app/services/telegram.py`): alert yang terpicu dikirim setelah event tersimpan,
+     hanya untuk akun `TELEGRAM_OWNER_EMAIL`; gagal kirim hanya dicatat (token tidak ikut
+     log). Siapkan dengan `python -m scripts.telegram_test --chat-id` lalu
+     `python -m scripts.telegram_test`. Belum diuji dengan bot sungguhan (belum ada token).
+   - Kolom `alert_rules.note` (migrasi `r4_alert_note`) untuk label seperti "Stop loss rencana".
+   - Level otomatis `GET /trade-plans/levels` (`app/services/levels.py`): swing high/low
+     120 sesi + ATR(14), dibulatkan ke fraksi harga BEI; tombol "Isi level otomatis" di
+     Rencana transaksi beserta alasan tiap angka.
+   - Sinyal exit: setiap rencana tersimpan diberi `status` dari penutupan terakhir (stop
+     tersentuh, target tercapai, waspada di bawah EMA 50, masih dalam rencana), dan tombol
+     "Buat alert stop & target" membuat dua alert harga berlabel (tanpa duplikat).
+   - Rekomendasi AI kini BUY/HOLD/WAIT/SELL (SELL = keluar/hindari, bukan short), prompt
+     `technical-r1-v3`; kartu AI menampilkan arti tiap label.
 
 ## Cara memverifikasi perubahan
 
@@ -115,18 +135,13 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 
 ## Rencana berikutnya (urutan prioritas pemilik)
 
-1. `start.bat` di root repo: menyalakan backend, worker, dan frontend sekaligus
-   (cek venv `.venv/Scripts`, jalankan `alembic upgrade head` dulu).
-2. Notifikasi alert ke Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` di `.env`),
-   dikirim dari `app/services/alerts.py` saat event alert dibuat; gagal kirim tidak boleh
-   menggagalkan evaluasi alert.
-3. Sinyal exit/SELL dan level entry/TP/SL otomatis dari support/resistance dan ATR,
-   terisi ke Rencana Transaksi (`app/services/trade_plans.py`, halaman `/research?tab=plans`).
-4. Temuan uji pengguna yang belum dikerjakan:
-   - AI hanya menerima 10 hari harga dan 5 hari indikator; WAIT belum memberi level harga.
-   - Rencana transaksi tidak otomatis membuat alert; alert hanya di aplikasi.
+1. Uji Telegram dengan bot sungguhan milik pemilik (butuh token dari @BotFather).
+2. Temuan uji pengguna yang belum dikerjakan:
+   - AI hanya menerima 10 hari harga dan 5 hari indikator; level otomatis belum dikirim ke
+     prompt AI.
    - Watchlist tanpa label sinyal AI terakhir; belum ada rekam jejak akurasi AI.
-   - Reset kata sandi butuh SMTP; belum ada skrip reset lewat CLI.
    - Teks Free/Premium, statistik dashboard yang memenuhi layar ponsel, belum ada onboarding.
    - Provider EODHD masih selalu berhenti di hari kemarin (`_fetch_eodhd_history`).
-5. Lainnya: dashboard N+1 (`/price` per saham), data fundamental, lockfile `uv lock`.
+   - Notifikasi Telegram best-effort: pesan yang gagal tidak dicoba ulang.
+   - (Reset kata sandi tanpa SMTP sudah ada: `python reset_password.py email`.)
+3. Lainnya: dashboard N+1 (`/price` per saham), data fundamental, lockfile `uv lock`.

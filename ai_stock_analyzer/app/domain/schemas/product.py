@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.schemas.analysis import Recommendation
 from app.domain.schemas.stocks import MarketDataMetadata
 
 
@@ -23,7 +24,8 @@ class AlertCreate(StrictInput):
     kind: Literal["price", "change_pct", "signal"]
     direction: Literal["above", "below"] = "above"
     threshold: float | None = Field(default=None, allow_inf_nan=False)
-    signal: Literal["BUY", "HOLD", "WAIT"] | None = None
+    signal: Recommendation | None = None
+    note: str | None = Field(default=None, max_length=120)
 
     @model_validator(mode="after")
     def coherent(self):
@@ -235,6 +237,8 @@ class PlanResponse(BaseModel):
     needs_review: bool
     created_at: datetime
     updated_at: datetime
+    # Posisi penutupan terakhir terhadap stop/target (sinyal exit); None bila belum ada harga.
+    status: dict | None = None
 
 
 class PlanList(BaseModel):

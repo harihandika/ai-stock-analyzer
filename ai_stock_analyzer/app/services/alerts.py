@@ -1,13 +1,19 @@
 """Evaluate new complete sessions only; event insertion and rule advancement are atomic."""
 
+import logging
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.models.models import AIAnalysis, AlertEvent, AlertRule, DailyPrice, Stock, User
 from app.services.market_metadata import metadata, utcnow
+from app.services.telegram import describe_alert, send_telegram, telegram_owner_id
+
+logger = logging.getLogger(__name__)
 
 
 async def evaluate_alerts(db):
+    telegram_user = await telegram_owner_id(db)
     rule_ids = (
         await db.scalars(
             select(AlertRule.id)
@@ -85,30 +91,31 @@ async def evaluate_alerts(db):
         # The first evaluation establishes a baseline; creating an alert never
         # pretends that a crossing occurred before the user subscribed.
         should_fire = rule.previous_met is False and met
+        user_id, ticker = rule.user_id, rule.ticker
+        details = {
+            "kind": rule.kind,
+            "direction": rule.direction,
+            "threshold": float(rule.threshold) if rule.threshold is not None else None,
+            "signal": rule.signal,
+            "value": value,
+            "market_as_of": str(day),
+            "evaluated_at": utcnow().isoformat(),
+            "source": stock.market_source,
+            "data_revision": stock.data_revision,
+            "analysis_id": str(analysis.id) if analysis else None,
+            "href": "/stock/" + ticker,
+            "note": rule.note,
+        }
         try:
             async with db.begin_nested():
                 if should_fire:
                     db.add(
                         AlertEvent(
-                            user_id=rule.user_id,
+                            user_id=user_id,
                             rule_id=rule.id,
                             event_key=key,
-                            ticker=rule.ticker,
-                            details={
-                                "kind": rule.kind,
-                                "direction": rule.direction,
-                                "threshold": float(rule.threshold)
-                                if rule.threshold is not None
-                                else None,
-                                "signal": rule.signal,
-                                "value": value,
-                                "market_as_of": str(day),
-                                "evaluated_at": utcnow().isoformat(),
-                                "source": stock.market_source,
-                                "data_revision": stock.data_revision,
-                                "analysis_id": str(analysis.id) if analysis else None,
-                                "href": "/stock/" + rule.ticker,
-                            },
+                            ticker=ticker,
+                            details=details,
                         )
                     )
                     await db.flush()
@@ -117,6 +124,10 @@ async def evaluate_alerts(db):
             await db.commit()
         except IntegrityError:
             await db.rollback()  # Another worker already inserted this exact event.
+            continue
+        if should_fire and telegram_user is not None and user_id == telegram_user:
+            if await send_telegram(describe_alert(ticker, details)):
+                logger.info("Notifikasi Telegram terkirim: %s", ticker)
 
 
 def rule_payload(rule):
@@ -127,6 +138,7 @@ def rule_payload(rule):
         "direction": rule.direction,
         "threshold": float(rule.threshold) if rule.threshold is not None else None,
         "signal": rule.signal,
+        "note": rule.note,
         "enabled": rule.enabled,
         "last_market_date": rule.last_market_date,
         "baseline_established": rule.previous_met is not None,

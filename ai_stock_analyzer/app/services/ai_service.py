@@ -15,7 +15,7 @@ from app.services.market_metadata import as_utc, utcnow
 from app.services.prompt_builder import build_analysis_prompt
 
 # Naikkan bila prompt berubah: cache analisis dan sidik jari job memakai nilai ini.
-PROMPT_VERSION = "technical-r1-v2"
+PROMPT_VERSION = "technical-r1-v3"
 
 
 def result_payload(record, *, cached=False):

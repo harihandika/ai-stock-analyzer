@@ -332,6 +332,8 @@ class AlertRule(Base):
     direction: Mapped[str] = mapped_column(String(10), default="above")
     threshold: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
     signal: Mapped[str | None] = mapped_column(String(10))
+    # Label opsional, mis. "Stop loss rencana"; ikut tampil di notifikasi.
+    note: Mapped[str | None] = mapped_column(String(120))
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     previous_met: Mapped[bool | None] = mapped_column(Boolean)
     last_market_date: Mapped[date | None] = mapped_column(Date)

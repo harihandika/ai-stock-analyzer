@@ -31,7 +31,7 @@ export interface Stock {
 export interface Analysis {
   analysis_id: string | null;
   company_name: string;
-  ai_recommendation: "BUY" | "HOLD" | "WAIT" | null;
+  ai_recommendation: "BUY" | "HOLD" | "WAIT" | "SELL" | null;
   confidence_score: number | null;
   ai_summary: string | null;
   vpa_insight: string | null;

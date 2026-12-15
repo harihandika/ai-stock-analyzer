@@ -6,9 +6,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+# SELL = keluar dari posisi / hindari (bukan short selling).
+Recommendation = Literal["BUY", "HOLD", "WAIT", "SELL"]
+
 
 class ModelAnalysis(BaseModel):
-    recommendation: Literal["BUY", "HOLD", "WAIT"]
+    recommendation: Recommendation
     confidence_score: float = Field(ge=0, le=1, allow_inf_nan=False)
     vpa_insight: str = Field(min_length=1, max_length=12000)
     wyckoff_phase: str = Field(min_length=1, max_length=200)
@@ -100,7 +103,7 @@ class AnalysisResult(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
     id: uuid.UUID
     ticker: str
-    recommendation: Literal["BUY", "HOLD", "WAIT"]
+    recommendation: Recommendation
     confidence_score: int = Field(ge=0, le=100)
     ai_summary: str
     vpa_insight: str

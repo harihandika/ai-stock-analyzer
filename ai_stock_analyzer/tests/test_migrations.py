@@ -47,8 +47,9 @@ def test_schema_upgrade_preserves_user_and_watchlist(tmp_path, monkeypatch, lega
     assert {"failed_login_attempts", "locked_until"} <= {
         c["name"] for c in inspector.get_columns("users")
     }
+    assert "note" in {c["name"] for c in inspector.get_columns("alert_rules")}
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "r3_security"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "r4_alert_note"
         if legacy:
             assert connection.scalar(text("SELECT analysis_quota_used FROM users")) == 2
             assert connection.scalar(text("SELECT notes FROM watchlists")) == "Keep this note"

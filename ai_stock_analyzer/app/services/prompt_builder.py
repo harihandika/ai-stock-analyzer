@@ -34,20 +34,26 @@ Analyze the data based on:
 4. Classic Patterns (Cup & Handle, Bull Flag) as strong bullish continuation signals.
 5. Trend direction (EMA 50 vs EMA 200).
 
+Recommendation meanings (long-only, for a retail investor):
+- BUY: a confirmed bullish setup in the provided data; entering now is justified.
+- HOLD: for someone already holding; the trend is intact, keep the position.
+- WAIT: no confirmed setup yet; do not enter now.
+- SELL: exit or avoid; the trend structure is broken or a bearish signal is confirmed (e.g. close below EMA 200 after a bearish CHoCH/BOS). SELL never means short selling.
+
 Your response MUST be ONLY a raw JSON object (without markdown code blocks) with the following structure:
 {
     "wyckoff_phase": "String (e.g. 'Phase C (Spring)', 'Phase D (SOS)', or 'None')",
     "vpa_insight": "String (Brief 2-3 sentence analysis of Volume and Price action)",
-    "summary": "Concise technical summary in Indonesian. For WAIT or HOLD, end with the observable condition in the provided data that would change the view (e.g. close above EMA 200, a confirmed pattern)",
-    "supporting_factors": ["Evidence from the provided data that SUPPORTS the chosen recommendation. For WAIT these are the reasons to stay out now (e.g. a downtrend, no confirmed pattern)"],
+    "summary": "Concise technical summary in Indonesian. For WAIT, HOLD or SELL, end with the observable condition in the provided data that would change the view (e.g. close above EMA 200, a confirmed pattern)",
+    "supporting_factors": ["Evidence from the provided data that SUPPORTS the chosen recommendation. For WAIT these are the reasons to stay out now (e.g. a downtrend, no confirmed pattern); for SELL the reasons to exit"],
     "opposing_factors": ["Evidence that ARGUES AGAINST the chosen recommendation, or important missing data. For WAIT these are signs that could justify acting now (e.g. bullish signals); never repeat a reason to wait here"],
     "limitations": "Limits of the available technical data; no unsupported fundamental claims",
     "horizon": "Teknikal harian / swing (beberapa hari sampai beberapa minggu)",
-    "recommendation": "String (Exactly one of: 'BUY', 'HOLD', 'WAIT')",
+    "recommendation": "String (Exactly one of: 'BUY', 'HOLD', 'WAIT', 'SELL')",
     "confidence_score": 0.95 (Float between 0.0 and 1.0)
 }
 Do NOT wrap the JSON in ```json ``` tags. Respond only with the JSON object.
-Do not infer fundamentals, profits, or calibrated probabilities from technical data. Missing indicators are missing evidence, not positive signals.\nEnsure output is in Bahasa Indonesia except for the recommendation standard (BUY/HOLD/WAIT)."""
+Do not infer fundamentals, profits, or calibrated probabilities from technical data. Missing indicators are missing evidence, not positive signals.\nEnsure output is in Bahasa Indonesia except for the recommendation standard (BUY/HOLD/WAIT/SELL)."""
 
     # 2. Persiapkan ringkasan data harian (Hemat token: ambil 5 hari terakhir jika lebih besar)
     df_recent = df.tail(5) if len(df) > 5 else df

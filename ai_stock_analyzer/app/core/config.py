@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
     APP_PUBLIC_URL: str = "http://localhost:3000"
+    # Notifikasi alert ke Telegram (opsional). Hanya alert milik TELEGRAM_OWNER_EMAIL dikirim.
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_CHAT_ID: str = ""
+    TELEGRAM_OWNER_EMAIL: str = ""
 
     # ----- CORS -----
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"

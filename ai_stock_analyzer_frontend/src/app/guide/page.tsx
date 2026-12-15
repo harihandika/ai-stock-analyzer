@@ -11,8 +11,12 @@ const glossary = [
     "Harga penutupan harian berbeda dari harga real-time. Tanggal sesi, waktu pengambilan, sumber, dan zona waktu memiliki makna berbeda. Status unknown berarti keterkinian belum dapat diverifikasi.",
   ],
   [
-    "BUY / HOLD / WAIT",
-    "Label analisis teknikal tersimpan. Data atau analisis yang belum tersedia tidak otomatis berarti HOLD. Periksa alasan pendukung, penyangkal, horizon, serta keterbatasannya.",
+    "BUY / HOLD / WAIT / SELL",
+    "Label analisis teknikal tersimpan. BUY: setup beli terkonfirmasi. HOLD: tahan posisi yang sudah ada. WAIT: belum ada setup, jangan masuk dulu. SELL: keluar dari posisi atau hindari karena struktur tren rusak (bukan short selling). Data atau analisis yang belum tersedia tidak otomatis berarti HOLD. Periksa alasan pendukung, penyangkal, horizon, serta keterbatasannya.",
+  ],
+  [
+    "Level otomatis dan status rencana",
+    "Tombol isi level otomatis di Rencana transaksi menghitung stop dan target dari swing high/low 120 sesi terakhir dan ATR(14), bukan dari AI. Rencana tersimpan diberi status dari penutupan terakhir: stop tersentuh, target tercapai, waspada di bawah EMA 50, atau masih dalam rencana.",
   ],
   [
     "Confidence",

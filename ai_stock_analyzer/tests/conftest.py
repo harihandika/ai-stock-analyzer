@@ -14,6 +14,9 @@ os.environ.update(
         "ANTHROPIC_API_KEY": "mock-key-for-testing",
         "GEMINI_API_KEY": "",
         "OPENAI_API_KEY": "",
+        "TELEGRAM_BOT_TOKEN": "",
+        "TELEGRAM_CHAT_ID": "",
+        "TELEGRAM_OWNER_EMAIL": "",
     }
 )
 

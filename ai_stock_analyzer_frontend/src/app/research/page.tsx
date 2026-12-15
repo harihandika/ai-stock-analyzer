@@ -575,6 +575,7 @@ type Rule = {
   threshold: number | null;
   signal: string | null;
   direction: string;
+  note: string | null;
   enabled: boolean;
   baseline_established: boolean;
 };
@@ -586,6 +587,7 @@ type Notice = {
   market_as_of: string;
   is_read: boolean;
   href: string;
+  note?: string | null;
 };
 type Job = {
   id: string;
@@ -677,7 +679,8 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
       <p>
         Alert memakai penutupan harian dan worker. Evaluasi pertama membentuk
         baseline; notifikasi berikutnya hanya muncul saat kondisi bertransisi.
-        Data stale atau keterkinian unknown tidak memicu alert.
+        Data stale atau keterkinian unknown tidak memicu alert. Bila Telegram
+        diatur di .env backend, notifikasi juga dikirim ke Telegram.
       </p>
       <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
         <Field
@@ -705,6 +708,7 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
               <option>BUY</option>
               <option>HOLD</option>
               <option>WAIT</option>
+              <option>SELL</option>
             </select>
           </Field>
         ) : (
@@ -739,7 +743,8 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
         >
           <p>
             <span className="font-semibold">{r.ticker}</span> ·{" "}
-            {describeRule(r)} · {r.enabled ? "Aktif" : "Dijeda"}
+            {describeRule(r)}
+            {r.note ? " · " + r.note : ""} · {r.enabled ? "Aktif" : "Dijeda"}
           </p>
           <p className="text-sm text-slate-400">
             {r.baseline_established
@@ -773,7 +778,8 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
       {notices.map((n) => (
         <article key={n.id} className="border border-slate-700 rounded p-3">
           <Link className="underline" href={n.href}>
-            {n.ticker} · {describeNotice(n)} · Data {n.market_as_of}
+            {n.ticker} · {describeNotice(n)}
+            {n.note ? " · " + n.note : ""} · Data {n.market_as_of}
           </Link>
           <p>{n.is_read ? "Sudah dibaca" : "Belum dibaca"}</p>
           {!n.is_read && (
@@ -827,9 +833,34 @@ type Plan = {
       limitations: string;
     };
   };
+  // Sinyal exit: penutupan terakhir terhadap stop/target rencana.
+  status: {
+    state: "stop" | "target" | "warning" | "ok";
+    message: string;
+    market_as_of: string;
+  } | null;
+};
+type Levels = {
+  entry_low: number;
+  entry_high: number;
+  entry: number;
+  stop: number;
+  target: number;
+  reward_risk: number;
+  invalidation: string;
+  notes: string[];
+  limitations: string;
+  market_as_of: string;
 };
 // Kolom teks yang hanya wajib saat rencana disimpan, tidak untuk menghitung lot.
 const NARRATIVE_FIELDS = ["horizon", "reason", "invalidation"];
+const LEVEL_FIELDS = ["entry_low", "entry_high", "entry", "stop", "target"] as const;
+const PLAN_STATE_STYLE: Record<string, string> = {
+  stop: "font-semibold text-rose-400",
+  target: "font-semibold text-emerald-400",
+  warning: "text-amber-300",
+  ok: "text-slate-300",
+};
 
 function Plans({ initialTicker }: { initialTicker: string }) {
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -840,6 +871,8 @@ function Plans({ initialTicker }: { initialTicker: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [lastClose, setLastClose] = useState<Quote | null>(null);
+  const [levels, setLevels] = useState<Levels | null>(null);
+  const [notice, setNotice] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const load = useCallback(
     () => apiClient.get("/trade-plans").then((r) => setPlans(r.data.data)),
@@ -916,6 +949,84 @@ function Plans({ initialTicker }: { initialTicker: string }) {
       setBusy(false);
     }
   };
+  const fillLevels = async () => {
+    const form = formRef.current;
+    if (!form) return;
+    const ticker = String(new FormData(form).get("ticker") || "")
+      .trim()
+      .toUpperCase();
+    if (!ticker) return;
+    setBusy(true);
+    setError("");
+    setLevels(null);
+    try {
+      const { data } = await apiClient.get<Levels>("/trade-plans/levels", {
+        params: { ticker },
+      });
+      for (const name of LEVEL_FIELDS) {
+        const input = form.elements.namedItem(name);
+        if (input instanceof HTMLInputElement) input.value = String(data[name]);
+      }
+      const invalidation = form.elements.namedItem("invalidation");
+      if (invalidation instanceof HTMLInputElement && !invalidation.value)
+        invalidation.value = data.invalidation;
+      setLevels(data);
+      setCalculation(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Alert harga untuk stop dan target rencana; yang sudah ada tidak dibuat ulang.
+  const createPlanAlerts = async (plan: Plan) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const existing: Rule[] = (await apiClient.get("/alerts")).data.data;
+      const wanted = [
+        {
+          direction: "below",
+          threshold: Number(plan.details.input.stop),
+          note: "Stop loss rencana",
+        },
+        {
+          direction: "above",
+          threshold: Number(plan.details.input.target),
+          note: "Target rencana",
+        },
+      ].filter(
+        (w) =>
+          !existing.some(
+            (r) =>
+              r.ticker === plan.ticker &&
+              r.kind === "price" &&
+              r.direction === w.direction &&
+              r.threshold === w.threshold,
+          ),
+      );
+      for (const w of wanted)
+        await apiClient.post("/alerts", {
+          ticker: plan.ticker,
+          kind: "price",
+          signal: null,
+          ...w,
+        });
+      setNotice(
+        wanted.length
+          ? wanted.length +
+              " alert dibuat untuk " +
+              plan.ticker +
+              "; lihat tab Alert dan job."
+          : "Alert stop dan target " + plan.ticker + " sudah ada.",
+      );
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const defaults: Record<string, string | number> = editing?.details.input || {
     ticker: initialTicker,
     currency: initialTicker.endsWith(".JK") ? "IDR" : "USD",
@@ -948,9 +1059,10 @@ function Plans({ initialTicker }: { initialTicker: string }) {
     <section className="space-y-4">
       <h2 className="text-2xl font-semibold">Rencana transaksi</h2>
       <p>
-        Semua angka pada formulir adalah input pengguna, bukan saran AI. Biaya
-        awal 0 perlu Anda sesuaikan; 10 bps = 0,1%. Hanya simulasi long, tanpa
-        pengiriman order broker.
+        Angka entry, stop, dan target bisa diisi otomatis dari support/resistance
+        dan ATR (perhitungan, bukan AI), lalu sesuaikan; yang disimpan adalah
+        angka Anda. Biaya awal 0 perlu Anda sesuaikan; 10 bps = 0,1%. Hanya
+        simulasi long, tanpa pengiriman order broker.
       </p>
       {lastClose && (
         <p className="text-sm text-slate-300">
@@ -1008,6 +1120,14 @@ function Plans({ initialTicker }: { initialTicker: string }) {
           />
         ))}
         <button
+          type="button"
+          disabled={busy}
+          className={actionClass}
+          onClick={() => void fillLevels()}
+        >
+          Isi level otomatis
+        </button>
+        <button
           name="action"
           value="calculate"
           formNoValidate
@@ -1035,6 +1155,25 @@ function Plans({ initialTicker }: { initialTicker: string }) {
         )}
       </form>
       <Status error={error} busy={busy} />
+      {notice && (
+        <p role="status" className="text-emerald-300">
+          {notice}
+        </p>
+      )}
+      {levels && (
+        <div role="status" className="space-y-1 rounded border border-sky-700 p-4">
+          <p className="font-semibold">
+            Dasar level otomatis (data {levels.market_as_of}) · R/R{" "}
+            {formatNumber(levels.reward_risk, 1)}
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {levels.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+          <p className="text-xs text-slate-400">{levels.limitations}</p>
+        </div>
+      )}
       {calculation && (
         <div role="status" className="border border-sky-700 rounded p-4">
           <p>
@@ -1080,7 +1219,12 @@ function Plans({ initialTicker }: { initialTicker: string }) {
             {p.details.input.reason} · Batal jika:{" "}
             {p.details.input.invalidation}
           </p>
-          <div className="flex gap-3">
+          {p.status && (
+            <p className={PLAN_STATE_STYLE[p.status.state]}>
+              {p.status.message} (data {p.status.market_as_of})
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3">
             <button
               className={actionClass}
               onClick={() => {
@@ -1106,6 +1250,13 @@ function Plans({ initialTicker }: { initialTicker: string }) {
               }}
             >
               Hapus rencana
+            </button>
+            <button
+              className={actionClass}
+              disabled={busy}
+              onClick={() => void createPlanAlerts(p)}
+            >
+              Buat alert stop & target
             </button>
           </div>
         </article>

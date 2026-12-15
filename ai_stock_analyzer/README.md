@@ -127,6 +127,36 @@ yang sama.
 Saham yang datanya Anda ambil lewat aplikasi (tombol **Ambil data** atau **Sinkronkan Data**) otomatis ikut
 diperbarui setiap hari.
 
+### Menyalakan semuanya sekaligus (Windows)
+
+Setelah setup di atas, cukup klik dua kali `start.bat` di root repo (atau jalankan dari
+terminal). Skrip ini menjalankan `alembic upgrade head`, lalu membuka tiga jendela
+"AI Stock - Backend/Worker/Frontend" dan browser di http://localhost:3000. Tutup ketiga
+jendela itu untuk mematikan aplikasi.
+
+```bat
+start.bat              :: frontend mode pengembangan
+start.bat prod         :: build frontend dulu, lebih ringan untuk dipakai harian
+start.bat nobrowser    :: jangan membuka browser
+```
+
+### Notifikasi alert ke Telegram (opsional)
+
+1. Buat bot lewat [@BotFather](https://t.me/BotFather) dan salin tokennya ke `.env` sebagai
+   `TELEGRAM_BOT_TOKEN`.
+2. Kirim pesan apa saja ke bot Anda, lalu lihat chat id Anda:
+   ```bash
+   python -m scripts.telegram_test --chat-id
+   ```
+3. Isi `TELEGRAM_CHAT_ID` dan `TELEGRAM_OWNER_EMAIL` (email akun Anda di aplikasi), lalu uji:
+   ```bash
+   python -m scripts.telegram_test
+   ```
+4. Nyalakan ulang worker. Setiap alert milik akun itu yang terpicu juga dikirim ke Telegram.
+   Tombol **Buat alert stop & target** di Rencana transaksi membuat alert untuk level rencana.
+
+Lupa kata sandi tanpa SMTP: `python reset_password.py email@anda.com`.
+
 ---
 
 ## 🧪 Menjalankan Unit & Integration Tests
