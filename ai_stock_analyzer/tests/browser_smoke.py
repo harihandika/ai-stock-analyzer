@@ -47,9 +47,7 @@ def main():
         page.keyboard.press("Tab")
         expect(page.get_by_label("Kata sandi", exact=True)).to_be_focused()
         page.keyboard.press("Tab")
-        expect(
-            page.get_by_role("button", name="Tampilkan kata sandi", exact=True)
-        ).to_be_focused()
+        expect(page.get_by_role("button", name="Tampilkan kata sandi", exact=True)).to_be_focused()
         page.keyboard.press("Space")
         expect(page.get_by_label("Kata sandi", exact=True)).to_have_attribute("type", "text")
         page.keyboard.press("Space")
@@ -152,7 +150,9 @@ def main():
         page.get_by_role("button", name="Simpan alert", exact=True).click()
         expect(page.get_by_role("button", name="Jeda", exact=True)).to_be_visible()
         expect(
-            page.get_by_text("Menunggu data lengkap dan kalender terverifikasi", exact=True)
+            page.get_by_text(
+                "Menunggu pemeriksaan pertama oleh worker (butuh data harian terbaru).", exact=True
+            )
         ).to_be_visible()
         page.get_by_role("button", name="Jeda", exact=True).click()
         expect(page.get_by_role("button", name="Aktifkan", exact=True)).to_be_visible()

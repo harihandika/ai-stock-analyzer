@@ -109,11 +109,14 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 156 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 170 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
-  lalu `python tests/browser_smoke.py` (terakhir: 20/20 lulus di database baru).
+  lalu `python tests/browser_smoke.py` (CI menjalankannya di setiap push). Teks UI yang
+  dicari smoke ikut diperbarui bila teks halaman diubah: smoke CI sempat gagal sejak
+  `c96a9ae` karena teks status alert berubah. Di komputer Windows pemilik smoke tidak
+  stabil karena masalah waktu (batas tunggu 5 detik); CI yang jadi acuan.
 - Jika endpoint API berubah, jalankan `python -m scripts.export_openapi` (CI membandingkannya).
 
 ## Catatan penting
