@@ -461,7 +461,7 @@ function StockDetail({ ticker }: { ticker: string }) {
               </CardContent>
             </Card>
           </div>
-          <AIReportCard analysis={analysis} />
+          <AIReportCard analysis={analysis} ticker={ticker} />
         </div>
       </div>
     </AppLayout>

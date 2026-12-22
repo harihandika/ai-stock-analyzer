@@ -31,7 +31,7 @@ export interface Stock {
 export interface Analysis {
   analysis_id: string | null;
   company_name: string;
-  ai_recommendation: "BUY" | "HOLD" | "WAIT" | "SELL" | null;
+  ai_recommendation: Signal | null;
   confidence_score: number | null;
   ai_summary: string | null;
   vpa_insight: string | null;
@@ -131,6 +131,15 @@ export function formatPercent(
   const n = Number(value);
   return (signed && n > 0 ? "+" : "") + formatNumber(n, digits) + "%";
 }
+
+export type Signal = "BUY" | "HOLD" | "WAIT" | "SELL";
+/** Text colour per AI signal; the same on every page. */
+export const SIGNAL_TONE: Record<Signal, string> = {
+  BUY: "text-emerald-400",
+  SELL: "text-rose-400",
+  HOLD: "text-amber-300",
+  WAIT: "text-amber-300",
+};
 
 /** Text colour for a price change: green up, red down, neutral otherwise. */
 export function changeTone(value: number | null | undefined) {

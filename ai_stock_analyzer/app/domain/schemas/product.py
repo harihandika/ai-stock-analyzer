@@ -227,6 +227,65 @@ class CompareResponse(BaseModel):
     explanation: str
 
 
+class TrackOutcome(BaseModel):
+    """Hasil setelah `sessions` sesi: pembukaan sesi masuk sampai penutupan `exit_date`."""
+
+    sessions: int
+    exit_date: date
+    return_pct: float
+    index_return_pct: float | None
+    excess_pct: float | None
+    hit: bool | None
+
+
+class TrackSignal(BaseModel):
+    analysis_id: UUID
+    ticker: str
+    company_name: str
+    currency: str | None
+    recommendation: Literal["BUY", "HOLD", "WAIT", "SELL"]
+    confidence_score: int | None
+    analysis_date: date
+    generated_at: datetime
+    prompt_version: str | None
+    benchmark: str | None
+    # None selama sesi masuk belum terjadi.
+    entry_date: date | None
+    entry_price: float | None
+    sessions_elapsed: int
+    latest: TrackOutcome | None
+    outcomes: list[TrackOutcome]
+
+
+class TrackHorizon(BaseModel):
+    sessions: int
+    evaluated: int
+    avg_return_pct: float | None
+    up_pct: float | None
+    hit_pct: float | None
+    with_index: int
+    avg_excess_pct: float | None
+    beat_index_pct: float | None
+
+
+class TrackSummary(BaseModel):
+    recommendation: Literal["BUY", "HOLD", "WAIT", "SELL"]
+    signals: int
+    horizons: list[TrackHorizon]
+
+
+class TrackRecordResponse(BaseModel):
+    horizons: list[int]
+    min_sample: int
+    # `analyses` semua analisis; `signals` setelah analisis ulang untuk sesi yang sama digabung.
+    analyses: int
+    signals: int
+    prompt_versions: list[str]
+    summary: list[TrackSummary]
+    data: list[TrackSignal]
+    pagination: PageMeta
+
+
 class PlanResponse(BaseModel):
     id: UUID
     ticker: str

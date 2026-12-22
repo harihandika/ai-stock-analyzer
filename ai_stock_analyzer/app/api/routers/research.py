@@ -1,3 +1,4 @@
+import math
 import uuid
 from typing import Literal
 
@@ -16,11 +17,13 @@ from app.domain.schemas.product import (
     SavedFilterResponse,
     ScreenCriteria,
     ScreenResult,
+    TrackRecordResponse,
 )
 from app.services.ai_service import result_payload
 from app.services.exports import analysis_pdf, csv_response
 from app.services.market_metadata import as_utc
 from app.services.research import screen
+from app.services.track_record import HORIZONS, MIN_SAMPLE, track_record
 
 router = APIRouter(tags=["Research"])
 
@@ -133,6 +136,42 @@ def analysis_view(record):
         "model_name": record.model_name,
         "provider_name": "unknown",
         "data_revision": record.data_revision,
+    }
+
+
+@router.get("/track-record", response_model=TrackRecordResponse)
+async def ai_track_record(
+    ticker: str | None = Query(None, max_length=20),
+    prompt_version: str | None = Query(None, max_length=50),
+    recommendation: Literal["BUY", "HOLD", "WAIT", "SELL"] | None = Query(
+        None, description="Hanya menyaring daftar sinyal; ringkasan tetap memuat semuanya."
+    ),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    db=Depends(get_db),
+    user=Depends(get_current_active_user),
+):
+    """Sinyal AI tersimpan dibandingkan dengan harga sesudahnya dan indeks acuan."""
+    record = await track_record(
+        db, ticker=ticker.strip().upper() if ticker else None, prompt_version=prompt_version
+    )
+    rows = [
+        s for s in record["signals"] if not recommendation or s["recommendation"] == recommendation
+    ]
+    return {
+        "horizons": list(HORIZONS),
+        "min_sample": MIN_SAMPLE,
+        "analyses": record["analyses"],
+        "signals": len(record["signals"]),
+        "prompt_versions": record["prompt_versions"],
+        "summary": record["summary"],
+        "data": rows[(page - 1) * per_page : page * per_page],
+        "pagination": {
+            "page": page,
+            "per_page": per_page,
+            "total": len(rows),
+            "total_pages": max(1, math.ceil(len(rows) / per_page)),
+        },
     }
 
 

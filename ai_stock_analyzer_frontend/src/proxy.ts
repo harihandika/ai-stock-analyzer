@@ -10,6 +10,7 @@ const PROTECTED_PAGES = [
   "/watchlist",
   "/research",
   "/settings",
+  "/track-record",
 ];
 
 const matches = (pathname: string, prefixes: string[]) =>

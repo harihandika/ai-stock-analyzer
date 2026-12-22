@@ -1,11 +1,8 @@
-import { Analysis } from "@/services/market";
+import Link from "next/link";
+import { Analysis, SIGNAL_TONE } from "@/services/market";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { AIInputSummary } from "@/components/stock/AIInputSummary";
 
-const SIGNAL_STYLE: Record<string, string> = {
-  BUY: "text-emerald-400",
-  SELL: "text-rose-400",
-};
 const SIGNAL_MEANING: Record<string, string> = {
   BUY: "Setup beli terkonfirmasi",
   HOLD: "Tahan posisi yang sudah ada",
@@ -13,7 +10,13 @@ const SIGNAL_MEANING: Record<string, string> = {
   SELL: "Keluar atau hindari (bukan short selling)",
 };
 
-export function AIReportCard({ analysis }: { analysis: Analysis | null }) {
+export function AIReportCard({
+  analysis,
+  ticker,
+}: {
+  analysis: Analysis | null;
+  ticker: string;
+}) {
   const signal = analysis?.ai_recommendation;
   return (
     <Card variant="glass">
@@ -33,7 +36,7 @@ export function AIReportCard({ analysis }: { analysis: Analysis | null }) {
             )}
             <div className="flex justify-between gap-4">
               <span>
-                <strong className={SIGNAL_STYLE[signal] || "text-amber-300"}>
+                <strong className={SIGNAL_TONE[signal]}>
                   {signal}
                 </strong>
                 {SIGNAL_MEANING[signal] && (
@@ -50,7 +53,13 @@ export function AIReportCard({ analysis }: { analysis: Analysis | null }) {
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              Skor model belum terkalibrasi sebagai probabilitas keuntungan.
+              Skor model belum terkalibrasi sebagai probabilitas keuntungan.{" "}
+              <Link
+                className="text-sky-300 underline"
+                href={"/track-record?ticker=" + encodeURIComponent(ticker)}
+              >
+                Lihat rekam jejak sinyal {ticker}
+              </Link>
             </p>
             <p className="whitespace-pre-wrap">
               {analysis.ai_summary ||

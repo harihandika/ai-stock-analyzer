@@ -14,6 +14,7 @@ import {
   User as UserIcon,
   Menu,
   BookOpen,
+  Target,
 } from "lucide-react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -173,6 +174,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const navItems = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Watchlist", href: "/watchlist", icon: Star },
+    { name: "Rekam jejak AI", href: "/track-record", icon: Target },
     { name: "Pengaturan", href: "/settings", icon: Settings },
   ];
 

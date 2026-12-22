@@ -126,6 +126,13 @@ def main():
             page.get_by_role("button", name="Ekspor CSV", exact=True).click()
         assert download.value.suggested_filename.endswith(".csv")
         print("PASS full-universe screener, saved filter, analysis history and CSV")
+        page.get_by_role("link", name="Rekam jejak AI", exact=True).click()
+        expect(page.get_by_role("heading", name="Rekam jejak AI", exact=True)).to_be_visible()
+        # Fixture prices end long before today, so the signals must wait for an entry session
+        # instead of being scored against prices that were already known.
+        expect(page.get_by_text("Belum ada sinyal yang genap 5 sesi", exact=False)).to_be_visible()
+        expect(page.get_by_text("belum mulai", exact=True).first).to_be_visible()
+        print("PASS AI track record never scores a signal before it can be traded")
         page.goto(BASE + "/research?tab=plans&ticker=BBCA.JK", wait_until="domcontentloaded")
         for name, value in [
             ("Area entry bawah", "990"),
@@ -242,6 +249,11 @@ def main():
             "document.documentElement.scrollWidth > innerWidth"
         ), "Mobile watchlist overflows"
         page.screenshot(path=str(OUTPUT / "watchlist-mobile.png"), full_page=True)
+        page.goto(BASE + "/track-record", wait_until="domcontentloaded")
+        expect(page.get_by_role("heading", name="Daftar sinyal", exact=True)).to_be_visible()
+        assert not page.evaluate(
+            "document.documentElement.scrollWidth > innerWidth"
+        ), "Mobile track record overflows"
         print("PASS mobile 360px navigation and no horizontal page overflow")
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(BASE + "/stock/BBCA.JK", wait_until="domcontentloaded")

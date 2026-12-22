@@ -122,9 +122,20 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    - Tanggal data IHSG ikut menjadi identitas input (`benchmark_session`): analisis yang
      dibuat sebelum IHSG tersedia tidak dipakai ulang dari cache.
 
+11. Rekam jejak sinyal AI (22 Des 2026, branch `claude/rekam-jejak-ai`):
+   - `app/services/track_record.py` + `GET /track-record` (filter `ticker`, `prompt_version`,
+     `recommendation`) dan halaman `/track-record`. Dihitung ulang dari `ai_analyses` dan
+     `daily_prices` setiap kali dibuka; tidak ada tabel atau migrasi baru.
+   - Masuk di pembukaan sesi pertama setelah analisis dibuat, keluar di penutupan sesi ke-5,
+     10, 20, dibanding indeks pada tanggal yang sama. Jangan ganti ke harga penutupan hari
+     analisis: harga itu sudah lewat saat sinyal keluar, sehingga hasil terlihat lebih bagus.
+   - Analisis ulang untuk saham dan sesi masuk yang sama dihitung sekali (yang terakhir).
+     HOLD/WAIT hanya pembanding, tidak dinilai tepat/meleset. Biaya transaksi belum dihitung.
+   - UI memberi peringatan bila sinyal BUY yang dinilai kurang dari 30 (`MIN_SAMPLE`).
+
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 178 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 184 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
@@ -155,7 +166,7 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 
 1. Uji Telegram dengan bot sungguhan milik pemilik (butuh token dari @BotFather).
 2. Temuan uji pengguna yang belum dikerjakan:
-   - Belum ada rekam jejak akurasi AI (BUY/SELL dulu vs harga sesudahnya).
+   - Rekam jejak AI baru berisi sinyal sejak 14 Des 2026; nilai setelah 30+ sinyal BUY genap.
    - Watchlist tanpa label sinyal AI terakhir.
    - Data AI sungguhan dengan prompt `technical-r1-v4` belum dicoba di komputer pemilik:
      jalankan `python -m scripts.sync_universe "^JKSE"` (tanda kutip wajib di Command

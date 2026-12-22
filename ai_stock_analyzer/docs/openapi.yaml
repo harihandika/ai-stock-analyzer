@@ -946,6 +946,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/track-record:
+    get:
+      tags:
+      - Research
+      summary: Ai Track Record
+      description: Sinyal AI tersimpan dibandingkan dengan harga sesudahnya dan indeks
+        acuan.
+      operationId: ai_track_record_api_v1_track_record_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: ticker
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Ticker
+      - name: prompt_version
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 50
+          - type: 'null'
+          title: Prompt Version
+      - name: recommendation
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - BUY
+            - HOLD
+            - WAIT
+            - SELL
+            type: string
+          - type: 'null'
+          description: Hanya menyaring daftar sinyal; ringkasan tetap memuat semuanya.
+          title: Recommendation
+        description: Hanya menyaring daftar sinyal; ringkasan tetap memuat semuanya.
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Per Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackRecordResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/analyses/compare:
     get:
       tags:
@@ -3428,6 +3502,248 @@ components:
       - access_token
       title: TokenResponse
       description: Response token setelah login berhasil.
+    TrackHorizon:
+      properties:
+        sessions:
+          type: integer
+          title: Sessions
+        evaluated:
+          type: integer
+          title: Evaluated
+        avg_return_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Return Pct
+        up_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Up Pct
+        hit_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Hit Pct
+        with_index:
+          type: integer
+          title: With Index
+        avg_excess_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Excess Pct
+        beat_index_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Beat Index Pct
+      type: object
+      required:
+      - sessions
+      - evaluated
+      - avg_return_pct
+      - up_pct
+      - hit_pct
+      - with_index
+      - avg_excess_pct
+      - beat_index_pct
+      title: TrackHorizon
+    TrackOutcome:
+      properties:
+        sessions:
+          type: integer
+          title: Sessions
+        exit_date:
+          type: string
+          format: date
+          title: Exit Date
+        return_pct:
+          type: number
+          title: Return Pct
+        index_return_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Index Return Pct
+        excess_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Excess Pct
+        hit:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Hit
+      type: object
+      required:
+      - sessions
+      - exit_date
+      - return_pct
+      - index_return_pct
+      - excess_pct
+      - hit
+      title: TrackOutcome
+      description: 'Hasil setelah `sessions` sesi: pembukaan sesi masuk sampai penutupan
+        `exit_date`.'
+    TrackRecordResponse:
+      properties:
+        horizons:
+          items:
+            type: integer
+          type: array
+          title: Horizons
+        min_sample:
+          type: integer
+          title: Min Sample
+        analyses:
+          type: integer
+          title: Analyses
+        signals:
+          type: integer
+          title: Signals
+        prompt_versions:
+          items:
+            type: string
+          type: array
+          title: Prompt Versions
+        summary:
+          items:
+            $ref: '#/components/schemas/TrackSummary'
+          type: array
+          title: Summary
+        data:
+          items:
+            $ref: '#/components/schemas/TrackSignal'
+          type: array
+          title: Data
+        pagination:
+          $ref: '#/components/schemas/PageMeta'
+      type: object
+      required:
+      - horizons
+      - min_sample
+      - analyses
+      - signals
+      - prompt_versions
+      - summary
+      - data
+      - pagination
+      title: TrackRecordResponse
+    TrackSignal:
+      properties:
+        analysis_id:
+          type: string
+          format: uuid
+          title: Analysis Id
+        ticker:
+          type: string
+          title: Ticker
+        company_name:
+          type: string
+          title: Company Name
+        currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Currency
+        recommendation:
+          type: string
+          enum:
+          - BUY
+          - HOLD
+          - WAIT
+          - SELL
+          title: Recommendation
+        confidence_score:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Confidence Score
+        analysis_date:
+          type: string
+          format: date
+          title: Analysis Date
+        generated_at:
+          type: string
+          format: date-time
+          title: Generated At
+        prompt_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Prompt Version
+        benchmark:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Benchmark
+        entry_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Entry Date
+        entry_price:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Entry Price
+        sessions_elapsed:
+          type: integer
+          title: Sessions Elapsed
+        latest:
+          anyOf:
+          - $ref: '#/components/schemas/TrackOutcome'
+          - type: 'null'
+        outcomes:
+          items:
+            $ref: '#/components/schemas/TrackOutcome'
+          type: array
+          title: Outcomes
+      type: object
+      required:
+      - analysis_id
+      - ticker
+      - company_name
+      - currency
+      - recommendation
+      - confidence_score
+      - analysis_date
+      - generated_at
+      - prompt_version
+      - benchmark
+      - entry_date
+      - entry_price
+      - sessions_elapsed
+      - latest
+      - outcomes
+      title: TrackSignal
+    TrackSummary:
+      properties:
+        recommendation:
+          type: string
+          enum:
+          - BUY
+          - HOLD
+          - WAIT
+          - SELL
+          title: Recommendation
+        signals:
+          type: integer
+          title: Signals
+        horizons:
+          items:
+            $ref: '#/components/schemas/TrackHorizon'
+          type: array
+          title: Horizons
+      type: object
+      required:
+      - recommendation
+      - signals
+      - horizons
+      title: TrackSummary
     UserLoginRequest:
       properties:
         email:
