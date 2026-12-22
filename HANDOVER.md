@@ -132,6 +132,9 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    - Analisis ulang untuk saham dan sesi masuk yang sama dihitung sekali (yang terakhir).
      HOLD/WAIT hanya pembanding, tidak dinilai tepat/meleset. Biaya transaksi belum dihitung.
    - UI memberi peringatan bila sinyal BUY yang dinilai kurang dari 30 (`MIN_SAMPLE`).
+   - Perbaikan ikutan: harga entry otomatis di Rencana transaksi tidak lagi mengisi kolom yang
+     sedang difokus (dulu ketikan menempel, `99.7111` + `1000` = `99.71111000`; ini juga yang
+     membuat smoke CI kadang gagal).
 
 ## Cara memverifikasi perubahan
 

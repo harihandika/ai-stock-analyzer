@@ -133,7 +133,21 @@ def main():
         expect(page.get_by_text("Belum ada sinyal yang genap 5 sesi", exact=False)).to_be_visible()
         expect(page.get_by_text("belum mulai", exact=True).first).to_be_visible()
         print("PASS AI track record never scores a signal before it can be traded")
-        page.goto(BASE + "/research?tab=plans&ticker=BBCA.JK", wait_until="domcontentloaded")
+        # The last close arrives while the user is already in the empty entry field: it must not
+        # be filled in, or the typed digits are appended to it (99.7111 + 1000 = 99.71111000).
+        held = []
+        page.route("**/stocks/BBCA.JK/price", lambda route: held.append(route))
+        with page.expect_request("**/stocks/BBCA.JK/price"):
+            page.goto(BASE + "/research?tab=plans&ticker=BBCA.JK", wait_until="domcontentloaded")
+        entry = page.get_by_label("Harga entry perhitungan", exact=True)
+        entry.click()
+        for route in held:
+            route.continue_()
+        expect(page.get_by_text("Penutupan terakhir BBCA.JK", exact=False)).to_be_visible()
+        page.keyboard.type("1000")
+        expect(entry).to_have_value("1000")
+        page.unroute("**/stocks/BBCA.JK/price")
+        print("PASS a late price prefill never corrupts what the user is typing")
         for name, value in [
             ("Area entry bawah", "990"),
             ("Area entry atas", "1010"),

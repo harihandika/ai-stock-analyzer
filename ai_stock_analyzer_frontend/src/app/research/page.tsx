@@ -891,9 +891,14 @@ function Plans({ initialTicker }: { initialTicker: string }) {
       .then(({ data }) => {
         if (data.current_price == null) return;
         setLastClose(data);
-        // Titik awal saja: isi harga entry hanya bila pengguna belum mengetiknya.
+        // Titik awal saja: isi harga entry hanya bila pengguna belum mengetiknya. Kolom yang
+        // sedang difokus dibiarkan, karena ketikan akan menempel di belakang angka ini.
         const entry = formRef.current?.elements.namedItem("entry");
-        if (entry instanceof HTMLInputElement && !entry.value)
+        if (
+          entry instanceof HTMLInputElement &&
+          !entry.value &&
+          document.activeElement !== entry
+        )
           entry.value = String(data.current_price);
       })
       .catch(() => undefined); // Saham belum tersimpan: formulir tetap bisa diisi manual.
