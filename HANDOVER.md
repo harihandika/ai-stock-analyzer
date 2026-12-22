@@ -142,9 +142,20 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    - Kartu menampilkan sinyal, skor, dan umur datanya; lebih dari 5 sesi ditandai perlu
      dianalisis ulang. Ada filter per sinyal, termasuk "Belum dianalisis".
 
+13. Analisis AI otomatis untuk Watchlist (22 Des 2026, branch `claude/ai-otomatis`):
+   - Per akun dan mati secara bawaan: `users.auto_analysis_limit` (0/3/5/10/20 saham per hari,
+     migrasi `r5_auto_analysis`), diatur di Pengaturan. Watchlist menampilkan statusnya.
+   - `app/services/auto_analysis.py` dipanggil worker saat menganggur dan semua harga sudah
+     diperbarui, paling banyak satu saham per menit, lewat antrean job biasa
+     (`analysis_jobs.automatic`). Hanya saham yang datanya memuat sesi final terakhir dan sesi
+     itu belum dianalisis; sinyal paling lama didahulukan.
+   - Gangguan AI: jeda 1 jam, berhenti setelah 3 kegagalan sehari. Data saham kurang
+     (`DATA_INSUFFICIENT`): hanya saham itu yang dilewati, yang lain tetap jalan.
+   - Alert "Sinyal AI baru" ikut terpicu (dan ke Telegram bila aktif) dari hasil otomatis.
+
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 185 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 196 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
@@ -179,6 +190,8 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
    - Data AI sungguhan dengan prompt `technical-r1-v4` belum dicoba di komputer pemilik:
      jalankan `python -m scripts.sync_universe "^JKSE"` (tanda kutip wajib di Command
      Prompt), lalu analisis ulang satu saham.
+   - Analisis AI otomatis baru diuji dengan AI tiruan; pantau hari pertama di Riset > Alert dan
+     job, dan sesuaikan batas harian dengan jatah gratis Gemini pemilik.
    - Teks Free/Premium, statistik dashboard yang memenuhi layar ponsel, belum ada onboarding.
    - Provider EODHD masih selalu berhenti di hari kemarin (`_fetch_eodhd_history`).
    - Notifikasi Telegram best-effort: pesan yang gagal tidak dicoba ulang.

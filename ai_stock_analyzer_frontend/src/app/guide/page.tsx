@@ -35,6 +35,10 @@ const glossary = [
     "Kerangka teknikal untuk membaca hubungan harga/volume, fase pasar dan struktur harga. Pola yang memerlukan konfirmasi baru boleh dipakai setelah data konfirmasinya tersedia.",
   ],
   [
+    "Analisis AI otomatis",
+    "Bila dinyalakan di Pengaturan, worker menganalisis saham Watchlist setelah harga penutupan hari itu masuk, sampai batas harian yang Anda pilih. Sinyal paling lama didahulukan, jadi Watchlist yang lebih panjang dari batas dianalisis bergiliran. Komputer dan worker harus menyala. Hasilnya bisa memicu alert Sinyal AI baru.",
+  ],
+  [
     "Alert EOD",
     "Notifikasi dari transisi kondisi pada sesi lengkap yang terverifikasi. Worker harus berjalan. Data stale atau unknown tidak memicu alert. Notifikasi bukan order otomatis.",
   ],

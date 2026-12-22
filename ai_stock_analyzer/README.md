@@ -120,10 +120,14 @@ yang sama.
    ```
 5. **Biarkan worker berjalan** di terminal terpisah. Worker memproses analisis AI yang Anda
    minta, mengevaluasi alert, dan memperbarui harga semua saham tersimpan setiap hari bursa
-   setelah penutupan (tanpa menjalankan AI, jadi tidak memakan biaya API):
+   setelah penutupan (bagian ini tidak menjalankan AI):
    ```bash
    python -m app.worker.product_worker
    ```
+6. **Analisis AI otomatis (opsional)**: di Pengaturan, pilih jumlah maksimal saham Watchlist
+   yang dianalisis per hari. Worker menjalankannya setelah harga hari itu masuk, dimulai dari
+   sinyal yang paling lama. Setiap analisis memakai jatah provider AI Anda, jadi sesuaikan
+   dengan batas paket Anda. Butuh `EOD_AUTO_SYNC=True`.
 
 Saham yang datanya Anda ambil lewat aplikasi (tombol **Ambil data** atau **Sinkronkan Data**) otomatis ikut
 diperbarui setiap hari.

@@ -48,9 +48,13 @@ def test_schema_upgrade_preserves_user_and_watchlist(tmp_path, monkeypatch, lega
         c["name"] for c in inspector.get_columns("users")
     }
     assert "note" in {c["name"] for c in inspector.get_columns("alert_rules")}
+    assert "automatic" in {c["name"] for c in inspector.get_columns("analysis_jobs")}
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "r4_alert_note"
+        version = connection.scalar(text("SELECT version_num FROM alembic_version"))
+        assert version == "r5_auto_analysis"
         if legacy:
+            # Analisis otomatis memakan jatah provider: akun lama tidak ikut menyala sendiri.
+            assert connection.scalar(text("SELECT auto_analysis_limit FROM users")) == 0
             assert connection.scalar(text("SELECT analysis_quota_used FROM users")) == 2
             assert connection.scalar(text("SELECT notes FROM watchlists")) == "Keep this note"
     engine.dispose()

@@ -26,6 +26,7 @@ def job_payload(job):
         "id": str(job.id),
         "ticker": job.ticker,
         "status": job.status,
+        "automatic": job.automatic,
         "attempts": job.attempts,
         "result_id": str(job.result_id) if job.result_id else None,
         "error": job.error,
@@ -36,7 +37,7 @@ def job_payload(job):
     }
 
 
-async def submit(db, user, data):
+async def submit(db, user, data, *, automatic=False):
     from app.core.config import settings
 
     ticker = data.ticker.upper()
@@ -85,6 +86,8 @@ async def submit(db, user, data):
         request_key=key,
         fingerprint=fingerprint,
         status="queued",
+        automatic=automatic,
+        created_at=now,
         available_at=now,
         expires_at=now + timedelta(minutes=10),
     )

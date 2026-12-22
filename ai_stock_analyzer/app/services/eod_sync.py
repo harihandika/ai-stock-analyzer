@@ -2,8 +2,8 @@
 
 Worker memanggil `sync_next_due` di setiap putaran. Satu saham diperbarui per
 panggilan agar job analisis yang diminta pengguna tidak menunggu lama. Hanya
-harga dan indikator yang diperbarui; analisis AI tidak dijalankan di sini
-karena memakan biaya API dan kuota.
+harga dan indikator yang diperbarui; analisis AI otomatis ada di
+`auto_analysis.py` karena memakan biaya API dan kuota.
 """
 
 import logging

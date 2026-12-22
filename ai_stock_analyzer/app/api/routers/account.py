@@ -24,6 +24,8 @@ router = APIRouter(prefix="/auth", tags=["Account"])
 class ProfileUpdate(StrictInput):
     full_name: str = Field(min_length=2, max_length=255)
     notifications_enabled: bool = True
+    # Saham Watchlist yang dianalisis AI otomatis per hari; 0 = mati, None = tidak diubah.
+    auto_analysis_limit: Literal[0, 3, 5, 10, 20] | None = None
 
 
 class PasswordChange(StrictInput):
@@ -52,6 +54,8 @@ async def update_profile(
     user.full_name, user.notifications_enabled = data.full_name.strip(), data.notifications_enabled
     if len(user.full_name) < 2:
         raise HTTPException(422, "Nama minimal dua karakter.")
+    if data.auto_analysis_limit is not None:
+        user.auto_analysis_limit = data.auto_analysis_limit
     await db.commit()
     return UserResponse.model_validate(user).model_copy(update=snapshot(user))
 

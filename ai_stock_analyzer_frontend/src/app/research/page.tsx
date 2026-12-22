@@ -593,6 +593,7 @@ type Job = {
   id: string;
   ticker: string;
   status: string;
+  automatic: boolean;
   attempts: number;
   error: { message: string } | null;
   created_at: string;
@@ -805,6 +806,7 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
             {j.ticker}
           </Link>
           <p>
+            {j.automatic ? "Otomatis · " : ""}
             {JOB_STATUS[j.status] || j.status} · Percobaan {j.attempts} ·{" "}
             {dateLabel(j.created_at)}
           </p>

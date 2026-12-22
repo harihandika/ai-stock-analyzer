@@ -124,6 +124,7 @@ class JobResponse(BaseModel):
     status: Literal[
         "queued", "syncing", "calculating", "analyzing", "persisting", "succeeded", "failed"
     ]
+    automatic: bool
     attempts: int = Field(ge=0)
     result_id: UUID | None
     error: JobError | None

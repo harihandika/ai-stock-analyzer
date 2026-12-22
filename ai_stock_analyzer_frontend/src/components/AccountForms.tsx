@@ -1,20 +1,29 @@
 "use client";
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { apiClient, errorMessage } from "@/services/api";
 import { clearSession } from "@/services/session";
 import { Input } from "@/components/ui/Input";
 
+/** Pilihan yang diterima API; 0 berarti mati. */
+const AUTO_LIMITS = [0, 3, 5, 10, 20];
+
 export function AccountForms({
   name,
   notificationsEnabled,
+  autoAnalysisLimit,
+  aiConfigured,
   onSaved,
 }: {
   name: string;
   notificationsEnabled: boolean;
+  autoAnalysisLimit: number;
+  aiConfigured: boolean;
   onSaved: () => Promise<void>;
 }) {
   const [fullName, setFullName] = useState(name);
   const [notifications, setNotifications] = useState(notificationsEnabled);
+  const [autoLimit, setAutoLimit] = useState(autoAnalysisLimit);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -26,6 +35,7 @@ export function AccountForms({
       await apiClient.patch("/auth/me", {
         full_name: fullName,
         notifications_enabled: notifications,
+        auto_analysis_limit: autoLimit,
       });
       await onSaved();
       setMessage("Profil dan preferensi disimpan.");
@@ -75,6 +85,36 @@ export function AccountForms({
         </label>
         <p className="text-sm">
           Jika dimatikan, semua alert dijeda tanpa menghapus riwayatnya.
+        </p>
+        <label className="block">
+          Analisis AI otomatis untuk Watchlist
+          <select
+            className="mt-1 block min-h-11 w-full max-w-sm rounded bg-slate-900 p-2 text-base"
+            value={autoLimit}
+            onChange={(e) => setAutoLimit(Number(e.target.value))}
+          >
+            {AUTO_LIMITS.map((n) => (
+              <option key={n} value={n}>
+                {n ? `Maksimal ${n} saham per hari` : "Mati"}
+              </option>
+            ))}
+          </select>
+        </label>
+        {autoLimit > 0 && !aiConfigured && (
+          <p className="text-sm text-amber-300">
+            Kunci API AI belum diisi di file .env server, jadi analisis otomatis
+            belum akan berjalan.
+          </p>
+        )}
+        <p className="text-sm">
+          Setelah harga penutupan hari itu masuk, worker menganalisis saham di
+          Watchlist satu per satu, dimulai dari yang sinyalnya paling lama. Setiap
+          analisis memakai kuota akun dan jatah provider AI Anda. Hasil dan
+          kegagalannya tercatat di{" "}
+          <Link className="underline" href="/research?tab=monitoring">
+            daftar job analisis
+          </Link>
+          .
         </p>
         <button className="border rounded p-3" disabled={busy}>
           Simpan profil

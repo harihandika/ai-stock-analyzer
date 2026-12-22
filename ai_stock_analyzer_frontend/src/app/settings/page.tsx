@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { getUserQuota, errorMessage } from "@/services/api";
+import { apiClient, getUserQuota, errorMessage } from "@/services/api";
 import { AccountForms } from "@/components/AccountForms";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -19,11 +19,14 @@ interface UserData {
   quota_reset_at: string;
   created_at: string;
   notifications_enabled: boolean;
+  auto_analysis_limit: number;
 }
 
 export default function SettingsPage() {
   const { logout: signOut } = useAuth();
   const [user, setUser] = useState<UserData | null>(null);
+  // Dianggap sudah diisi sampai server menjawab, supaya tidak ada peringatan keliru.
+  const [aiConfigured, setAiConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,6 +42,10 @@ export default function SettingsPage() {
       }
     };
     fetchUserData();
+    apiClient
+      .get<{ ai_configured: boolean }>("/analysis/health")
+      .then((r) => setAiConfigured(r.data.ai_configured))
+      .catch(() => undefined);
   }, []);
 
   const handleLogout = () => signOut();
@@ -144,6 +151,8 @@ export default function SettingsPage() {
             <AccountForms
               name={user.full_name}
               notificationsEnabled={user.notifications_enabled}
+              autoAnalysisLimit={user.auto_analysis_limit}
+              aiConfigured={aiConfigured}
               onSaved={async () => {
                 const r = await getUserQuota();
                 setUser(r.data);

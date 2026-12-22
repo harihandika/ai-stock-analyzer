@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -49,6 +50,10 @@ class User(Base):
     last_quota_reset: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Maksimal saham Watchlist yang dianalisis AI otomatis per hari; 0 berarti mati.
+    auto_analysis_limit: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     # Per-account brute-force protection; independent of client IP/proxy headers.
     failed_login_attempts: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
@@ -306,6 +311,10 @@ class AnalysisJob(Base):
     request_key: Mapped[str] = mapped_column(String(64), nullable=False)
     fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
+    # True bila dibuat worker (analisis otomatis Watchlist), bukan diminta pengguna.
+    automatic: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

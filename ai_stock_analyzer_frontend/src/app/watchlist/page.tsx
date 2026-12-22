@@ -5,7 +5,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { DataStatus } from "@/components/stock/DataStatus";
-import { apiClient, errorMessage } from "@/services/api";
+import { apiClient, errorMessage, getUserQuota } from "@/services/api";
 import {
   Quote,
   Stock,
@@ -64,6 +64,7 @@ export default function WatchlistPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [exchange, setExchange] = useState("");
   const [signal, setSignal] = useState("");
+  const [autoLimit, setAutoLimit] = useState<number | null>(null);
   const [sort, setSort] = useState("name");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Stock[]>([]);
@@ -119,6 +120,12 @@ export default function WatchlistPage() {
   useEffect(() => {
     const c = new AbortController();
     void load(c.signal);
+    // Keterangan tambahan saja: bila gagal dimuat, barisnya tidak ditampilkan.
+    getUserQuota()
+      .then((r) => {
+        if (!c.signal.aborted) setAutoLimit(r.data.auto_analysis_limit);
+      })
+      .catch(() => undefined);
     return () => c.abort();
   }, [load]);
   useEffect(() => {
@@ -223,6 +230,15 @@ export default function WatchlistPage() {
           <div>
             <h1 className="text-3xl font-bold">Watchlist Saham</h1>
             <p>Harga penutupan harian, sinyal AI terakhir, dan catatan pribadi.</p>
+            {autoLimit !== null && (
+              <p className="text-sm text-slate-400">
+                Analisis AI otomatis:{" "}
+                {autoLimit ? `maksimal ${autoLimit} saham per hari` : "mati"} ·{" "}
+                <Link className="underline" href="/settings">
+                  {autoLimit ? "Ubah" : "Nyalakan di Pengaturan"}
+                </Link>
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             <Button

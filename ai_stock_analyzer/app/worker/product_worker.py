@@ -11,7 +11,8 @@ from app.services.jobs import process_one
 
 # Antrean job dicek tiap 2 detik saat idle agar analisis yang diminta cepat dimulai.
 IDLE_SLEEP_SECONDS = 2
-# Saat tidak ada saham tertinggal, cek ulang jadwal pembaruan harian tiap menit saja.
+# Saat tidak ada saham tertinggal, cek ulang jadwal pembaruan harian tiap menit saja. Jeda ini
+# juga membatasi analisis AI otomatis menjadi satu saham per menit (batas provider AI).
 SYNC_CHECK_SECONDS = 60
 
 
@@ -23,12 +24,16 @@ logger = logging.getLogger("app.worker")
 
 async def _tick(auto_sync, next_sync_check):
     processed = await process_one(AsyncSessionLocal)
-    if not processed and auto_sync and time.monotonic() >= next_sync_check:
+    if not processed and time.monotonic() >= next_sync_check:
         # Job pengguna didahulukan; pembaruan harian mengisi waktu luang.
+        from app.services.auto_analysis import enqueue_next
         from app.services.eod_sync import sync_next_due
 
-        processed = await sync_next_due(AsyncSessionLocal) is not None
+        if auto_sync:
+            processed = await sync_next_due(AsyncSessionLocal) is not None
         if not processed:
+            # Harga semua saham (dan indeks acuan) sudah masuk, baru AI membacanya.
+            await enqueue_next(AsyncSessionLocal)
             next_sync_check = time.monotonic() + SYNC_CHECK_SECONDS
     from app.services.alerts import evaluate_alerts
 

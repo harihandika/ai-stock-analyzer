@@ -53,6 +53,7 @@ class UserResponse(BaseModel):
     subscription_tier: str
     is_active: bool
     notifications_enabled: bool = True
+    auto_analysis_limit: int = 0
     created_at: datetime
     analysis_quota_used: int = 0
     quota_used: int = 0

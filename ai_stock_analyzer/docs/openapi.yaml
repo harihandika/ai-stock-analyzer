@@ -2296,6 +2296,9 @@ components:
           - succeeded
           - failed
           title: Status
+        automatic:
+          type: boolean
+          title: Automatic
         attempts:
           type: integer
           minimum: 0.0
@@ -2333,6 +2336,7 @@ components:
       - id
       - ticker
       - status
+      - automatic
       - attempts
       - result_id
       - error
@@ -2931,6 +2935,17 @@ components:
           type: boolean
           title: Notifications Enabled
           default: true
+        auto_analysis_limit:
+          anyOf:
+          - type: integer
+            enum:
+            - 0
+            - 3
+            - 5
+            - 10
+            - 20
+          - type: 'null'
+          title: Auto Analysis Limit
       additionalProperties: false
       type: object
       required:
@@ -3808,6 +3823,10 @@ components:
           type: boolean
           title: Notifications Enabled
           default: true
+        auto_analysis_limit:
+          type: integer
+          title: Auto Analysis Limit
+          default: 0
         created_at:
           type: string
           format: date-time
