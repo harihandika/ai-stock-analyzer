@@ -10,6 +10,7 @@ import {
   formatNumber,
   formatPercent,
   formatPrice,
+  formatSessionDate,
   SIGNAL_TONE,
   Signal,
 } from "@/services/market";
@@ -73,16 +74,6 @@ function Pct({ value, digits = 2 }: { value: number | null | undefined; digits?:
   ) : (
     <span className={changeTone(value)}>{formatPercent(value, digits, true)}</span>
   );
-}
-
-function shortDate(value: string) {
-  // Tanggal bursa tanpa jam: tampilkan apa adanya, jangan digeser zona waktu browser.
-  return new Date(value + "T00:00:00Z").toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }
 
 function Verdict({ record, sessions }: { record: TrackRecord; sessions: number }) {
@@ -202,8 +193,8 @@ function SignalRow({ signal, sessions }: { signal: TrackSignal; sessions: number
         )}
         <p className="text-sm text-slate-400">
           {signal.entry_date
-            ? `Data ${shortDate(signal.analysis_date)} · masuk ${shortDate(signal.entry_date)} di ${formatPrice(signal.entry_price, signal.currency)}`
-            : `Data ${shortDate(signal.analysis_date)} · menunggu pembukaan sesi berikutnya`}
+            ? `Data ${formatSessionDate(signal.analysis_date)} · masuk ${formatSessionDate(signal.entry_date)} di ${formatPrice(signal.entry_price, signal.currency)}`
+            : `Data ${formatSessionDate(signal.analysis_date)} · menunggu pembukaan sesi berikutnya`}
         </p>
       </div>
       <div className="text-right text-sm tabular-nums">

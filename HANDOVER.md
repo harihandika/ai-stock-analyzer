@@ -136,9 +136,15 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
      sedang difokus (dulu ketikan menempel, `99.7111` + `1000` = `99.71111000`; ini juga yang
      membuat smoke CI kadang gagal).
 
+12. Label sinyal AI di Watchlist (22 Des 2026, branch `claude/label-watchlist`):
+   - `GET /stocks/watchlist` menyertakan `signal` (sinyal asli terakhir, sama dengan halaman
+     saham) dan `sessions_since`, jumlah sesi tersimpan sesudah data yang dianalisis.
+   - Kartu menampilkan sinyal, skor, dan umur datanya; lebih dari 5 sesi ditandai perlu
+     dianalisis ulang. Ada filter per sinyal, termasuk "Belum dianalisis".
+
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 184 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 185 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
@@ -170,7 +176,6 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 1. Uji Telegram dengan bot sungguhan milik pemilik (butuh token dari @BotFather).
 2. Temuan uji pengguna yang belum dikerjakan:
    - Rekam jejak AI baru berisi sinyal sejak 14 Des 2026; nilai setelah 30+ sinyal BUY genap.
-   - Watchlist tanpa label sinyal AI terakhir.
    - Data AI sungguhan dengan prompt `technical-r1-v4` belum dicoba di komputer pemilik:
      jalankan `python -m scripts.sync_universe "^JKSE"` (tanda kutip wajib di Command
      Prompt), lalu analisis ulang satu saham.

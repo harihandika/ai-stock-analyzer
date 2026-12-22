@@ -132,6 +132,16 @@ export function formatPercent(
   return (signed && n > 0 ? "+" : "") + formatNumber(n, digits) + "%";
 }
 
+/** Tanggal bursa tanpa jam: ditampilkan apa adanya, tidak digeser zona waktu browser. */
+export function formatSessionDate(value: string) {
+  return new Date(value + "T00:00:00Z").toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export type Signal = "BUY" | "HOLD" | "WAIT" | "SELL";
 /** Text colour per AI signal; the same on every page. */
 export const SIGNAL_TONE: Record<Signal, string> = {

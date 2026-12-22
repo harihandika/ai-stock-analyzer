@@ -3923,6 +3923,10 @@ components:
           type: string
           format: date-time
           title: Added At
+        signal:
+          anyOf:
+          - $ref: '#/components/schemas/WatchlistSignal'
+          - type: 'null'
       type: object
       required:
       - id
@@ -3930,6 +3934,38 @@ components:
       - company_name
       - added_at
       title: WatchlistResponse
+      description: Response data watchlist pengguna.
+    WatchlistSignal:
+      properties:
+        recommendation:
+          type: string
+          title: Recommendation
+        confidence_score:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Confidence Score
+        analysis_date:
+          type: string
+          format: date
+          title: Analysis Date
+        generated_at:
+          type: string
+          format: date-time
+          title: Generated At
+        sessions_since:
+          type: integer
+          title: Sessions Since
+          description: Sesi bursa tersimpan sesudah data yang dianalisis
+      type: object
+      required:
+      - recommendation
+      - confidence_score
+      - analysis_date
+      - generated_at
+      - sessions_since
+      title: WatchlistSignal
+      description: Sinyal AI terakhir; sama dengan yang tampil di halaman saham.
     WatchlistUpdateRequest:
       properties:
         notes:

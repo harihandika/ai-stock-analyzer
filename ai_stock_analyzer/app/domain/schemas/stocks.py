@@ -214,16 +214,28 @@ class WatchlistAddRequest(BaseModel):
     notes: str | None = Field(default=None, max_length=500, description="Catatan personal")
 
 
+class WatchlistSignal(BaseModel):
+    """Sinyal AI terakhir; sama dengan yang tampil di halaman saham."""
+
+    recommendation: str
+    confidence_score: int | None
+    analysis_date: date
+    generated_at: datetime
+    sessions_since: int = Field(description="Sesi bursa tersimpan sesudah data yang dianalisis")
+
+
 class WatchlistResponse(BaseModel):
-    currency: str | None = None
-    exchange: str | None = None
     """Response data watchlist pengguna."""
 
+    currency: str | None = None
+    exchange: str | None = None
     id: uuid.UUID
     stock_ticker: str
     company_name: str
     notes: str | None = None
     added_at: datetime
+    # Hanya diisi oleh GET /watchlist; None berarti belum pernah dianalisis.
+    signal: WatchlistSignal | None = None
 
     model_config = {"from_attributes": True}
 

@@ -42,6 +42,7 @@ from app.domain.schemas.stocks import (
     StockResponse,
     WatchlistAddRequest,
     WatchlistResponse,
+    WatchlistSignal,
     WatchlistUpdateRequest,
 )
 from app.infrastructure.market_data import (
@@ -655,9 +656,37 @@ async def get_watchlist(
     current_user: User = Depends(get_current_active_user),
 ) -> list[WatchlistResponse]:
     """Ambil semua item watchlist milik pengguna yang sedang login."""
+    # Urutan yang sama dengan /analysis/latest, agar label dan halaman saham tidak berbeda.
+    latest_analysis = (
+        select(AIAnalysis.id)
+        .where(AIAnalysis.stock_ticker == Stock.ticker, AIAnalysis.provenance == "real")
+        .order_by(desc(AIAnalysis.generated_at))
+        .limit(1)
+        .correlate(Stock)
+        .scalar_subquery()
+    )
+    sessions_since = (
+        select(func.count())
+        .select_from(DailyPrice)
+        .where(
+            DailyPrice.stock_ticker == Stock.ticker,
+            DailyPrice.trading_date > AIAnalysis.analysis_date,
+        )
+        .correlate(Stock, AIAnalysis)
+        .scalar_subquery()
+    )
     result = await db.execute(
-        select(Watchlist, Stock)
+        select(
+            Watchlist,
+            Stock,
+            AIAnalysis.recommendation,
+            AIAnalysis.confidence_score,
+            AIAnalysis.analysis_date,
+            AIAnalysis.generated_at,
+            sessions_since.label("sessions_since"),
+        )
         .join(Stock, Watchlist.stock_ticker == Stock.ticker)
+        .outerjoin(AIAnalysis, AIAnalysis.id == latest_analysis)
         .where(Watchlist.user_id == current_user.id)
         .order_by(desc(Watchlist.added_at))
     )
@@ -672,8 +701,25 @@ async def get_watchlist(
             currency=stock.currency,
             notes=w.notes,
             added_at=w.added_at,
+            signal=WatchlistSignal(
+                recommendation=recommendation,
+                confidence_score=confidence_score,
+                analysis_date=analysis_date,
+                generated_at=as_utc(generated_at),
+                sessions_since=sessions,
+            )
+            if recommendation
+            else None,
         )
-        for w, stock in rows
+        for (
+            w,
+            stock,
+            recommendation,
+            confidence_score,
+            analysis_date,
+            generated_at,
+            sessions,
+        ) in rows
     ]
 
 

@@ -1,5 +1,5 @@
 import asyncio
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pandas as pd
@@ -265,6 +265,46 @@ async def test_failed_sync_preserves_history(client, db_session, monkeypatch):
     assert quote["change_percent"] == pytest.approx((105.9 - 105.8) / 105.8 * 100)
     assert quote["metadata"]["data_revision"] == "revision-1"
     assert await db_session.scalar(select(func.count()).select_from(DailyPrice)) == 60
+
+
+@pytest.mark.asyncio
+async def test_watchlist_shows_the_same_latest_signal_as_the_stock_page(client, db_session):
+    await seed_market(db_session)  # last session 2025-03-01
+    await seed_market(db_session, ticker="TLKM.JK", revision="tlkm-1")
+    headers = await login(client)
+    for ticker in ("BBCA.JK", "TLKM.JK"):
+        await client.post("/api/v1/stocks/watchlist", headers=headers, json={"ticker": ticker})
+
+    def analysis(recommendation, day, hour, provenance="real"):
+        return AIAnalysis(
+            stock_ticker="BBCA.JK",
+            analysis_date=day,
+            recommendation=recommendation,
+            confidence_score=70,
+            generated_at=datetime(2025, 3, 2, hour, tzinfo=UTC),
+            provenance=provenance,
+            data_revision="older-revision",
+        )
+
+    db_session.add_all(
+        [
+            analysis("BUY", date(2025, 2, 20), 8),
+            analysis("SELL", date(2025, 2, 26), 9),  # latest genuine one
+            analysis("HOLD", date(2025, 3, 1), 10, provenance="unknown"),
+        ]
+    )
+    await db_session.commit()
+
+    rows = (await client.get("/api/v1/stocks/watchlist", headers=headers)).json()
+    signals = {row["stock_ticker"]: row["signal"] for row in rows}
+
+    assert len(rows) == 2
+    assert signals["TLKM.JK"] is None
+    assert signals["BBCA.JK"]["recommendation"] == "SELL"
+    assert signals["BBCA.JK"]["analysis_date"] == "2025-02-26"
+    assert signals["BBCA.JK"]["sessions_since"] == 3  # 27 and 28 February, 1 March
+    latest = (await client.get("/api/v1/stocks/BBCA.JK/analysis/latest", headers=headers)).json()
+    assert latest["ai_recommendation"] == signals["BBCA.JK"]["recommendation"]
 
 
 @pytest.mark.asyncio

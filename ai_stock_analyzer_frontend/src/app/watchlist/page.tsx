@@ -9,10 +9,19 @@ import { apiClient, errorMessage } from "@/services/api";
 import {
   Quote,
   Stock,
+  Signal,
+  SIGNAL_TONE,
   changeTone,
   formatPercent,
   formatPrice,
+  formatSessionDate,
 } from "@/services/market";
+interface WatchlistSignal {
+  recommendation: Signal;
+  confidence_score: number | null;
+  analysis_date: string;
+  sessions_since: number;
+}
 interface Item {
   id: string;
   stock_ticker: string;
@@ -20,12 +29,41 @@ interface Item {
   notes: string | null;
   currency: string | null;
   exchange: string | null;
+  signal: WatchlistSignal | null;
 }
+const SIGNALS: Signal[] = ["BUY", "HOLD", "WAIT", "SELL"];
+const NOT_ANALYSED = "none";
+const selectClass =
+  "mt-1 block min-h-11 w-full rounded bg-slate-900 p-2 text-base text-white";
+/** Sinyal lebih tua dari horizon terpendeknya (5 sesi) ditandai perlu dianalisis ulang. */
+const OLD_SIGNAL_SESSIONS = 5;
+
+function SignalLabel({ signal }: { signal: WatchlistSignal | null }) {
+  if (!signal) return <p className="text-sm text-slate-400">Belum dianalisis AI</p>;
+  const old = signal.sessions_since > OLD_SIGNAL_SESSIONS;
+  return (
+    <p className="text-sm text-slate-400">
+      Sinyal AI:{" "}
+      <strong className={"text-base " + SIGNAL_TONE[signal.recommendation]}>
+        {signal.recommendation}
+      </strong>
+      {signal.confidence_score != null && ` · skor ${signal.confidence_score}%`}
+      <span className={"block " + (old ? "text-amber-300" : "")}>
+        Data {formatSessionDate(signal.analysis_date)}
+        {signal.sessions_since === 0
+          ? " (sesi terakhir)"
+          : ` (${signal.sessions_since} sesi lalu${old ? ", perlu dianalisis ulang" : ""})`}
+      </span>
+    </p>
+  );
+}
+
 export default function WatchlistPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [exchange, setExchange] = useState("");
+  const [signal, setSignal] = useState("");
   const [sort, setSort] = useState("name");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Stock[]>([]);
@@ -140,7 +178,10 @@ export default function WatchlistPage() {
         { notes: notes[ticker] },
       );
       setItems((prev) =>
-        prev.map((i) => (i.stock_ticker === ticker ? r.data : i)),
+        // Jawaban PATCH tidak memuat sinyal dan bursa: ambil catatannya saja.
+        prev.map((i) =>
+          i.stock_ticker === ticker ? { ...i, notes: r.data.notes } : i,
+        ),
       );
     } catch (e) {
       setError(errorMessage(e));
@@ -152,8 +193,10 @@ export default function WatchlistPage() {
     quotes[item.stock_ticker]?.metadata.currency || item.currency || "";
   const exchangeOf = (item: Item) =>
     quotes[item.stock_ticker]?.metadata.exchange || item.exchange || "";
+  const signalOf = (item: Item) => item.signal?.recommendation || NOT_ANALYSED;
   const sorted = items
     .filter((i) => !exchange || exchangeOf(i) === exchange)
+    .filter((i) => !signal || signalOf(i) === signal)
     .sort((a, b) => {
       if (sort.startsWith("price")) {
         const currency = currencyOf(a).localeCompare(currencyOf(b));
@@ -179,7 +222,7 @@ export default function WatchlistPage() {
         <header className="flex flex-wrap justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold">Watchlist Saham</h1>
-            <p>Harga penutupan harian dan catatan pribadi.</p>
+            <p>Harga penutupan harian, sinyal AI terakhir, dan catatan pribadi.</p>
           </div>
           <div className="flex gap-2">
             <Button
@@ -202,39 +245,59 @@ export default function WatchlistPage() {
             </Button>
           </div>
         </header>
-        <label className="block">
-          Filter bursa{" "}
-          <select
-            className="bg-slate-900 p-2 rounded"
-            value={exchange}
-            onChange={(e) => setExchange(e.target.value)}
-          >
-            <option value="">Semua bursa</option>
-            {[...new Set(items.map(exchangeOf).filter(Boolean))]
-              .sort()
-              .map((v) => (
-                <option key={v}>{v}</option>
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+          <label className="text-sm text-slate-400">
+            Filter bursa
+            <select
+              className={selectClass}
+              value={exchange}
+              onChange={(e) => setExchange(e.target.value)}
+            >
+              <option value="">Semua bursa</option>
+              {[...new Set(items.map(exchangeOf).filter(Boolean))]
+                .sort()
+                .map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+            </select>
+          </label>
+          <label className="text-sm text-slate-400">
+            Filter sinyal AI
+            <select
+              className={selectClass}
+              value={signal}
+              onChange={(e) => setSignal(e.target.value)}
+            >
+              <option value="">Semua sinyal</option>
+              {[...SIGNALS, NOT_ANALYSED].map((v) => (
+                <option key={v} value={v}>
+                  {v === NOT_ANALYSED ? "Belum dianalisis" : v} (
+                  {items.filter((i) => signalOf(i) === v).length})
+                </option>
               ))}
-          </select>
-        </label>
-        <label>
-          Urutkan{" "}
-          <select
-            className="bg-slate-900 p-2 rounded"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            <option value="name">Kode saham</option>
-            <option value="change">Perubahan tertinggi</option>
-            <option value="change_asc">Perubahan terendah</option>
-            <option value="price_asc">Harga terendah per mata uang</option>
-            <option value="price_desc">Harga tertinggi per mata uang</option>
-          </select>
-        </label>
-        <p className="text-sm">
-          Harga diurutkan dalam kelompok mata uang yang sama, tanpa konversi
-          IDR/USD. Nilai kosong berada di akhir kelompok.
-        </p>
+            </select>
+          </label>
+          <label className="col-span-2 text-sm text-slate-400">
+            Urutkan
+            <select
+              className={selectClass}
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="name">Kode saham</option>
+              <option value="change">Perubahan tertinggi</option>
+              <option value="change_asc">Perubahan terendah</option>
+              <option value="price_asc">Harga terendah per mata uang</option>
+              <option value="price_desc">Harga tertinggi per mata uang</option>
+            </select>
+          </label>
+        </div>
+        {sort.startsWith("price") && (
+          <p className="text-sm">
+            Harga diurutkan dalam kelompok mata uang yang sama, tanpa konversi
+            IDR/USD. Nilai kosong berada di akhir kelompok.
+          </p>
+        )}
         {loading && <p role="status">Memuat watchlist…</p>}
         {error && (
           <p role="alert" className="text-red-300">
@@ -247,6 +310,9 @@ export default function WatchlistPage() {
             detail.
           </p>
         )}
+        {!loading && !!items.length && !sorted.length && (
+          <p>Tidak ada saham yang cocok dengan filter ini.</p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {sorted.map((i) => (
             <Card key={i.id} variant="glass">
@@ -258,6 +324,9 @@ export default function WatchlistPage() {
                   {i.stock_ticker}
                 </Link>
                 <p>{i.company_name}</p>
+                <div className="mt-2">
+                  <SignalLabel signal={i.signal} />
+                </div>
                 <p className="text-2xl mt-3">
                   {formatPrice(
                     quotes[i.stock_ticker]?.current_price,
