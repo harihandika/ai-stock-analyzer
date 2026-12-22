@@ -31,6 +31,36 @@ interface Item {
   exchange: string | null;
   signal: WatchlistSignal | null;
 }
+interface AutoStatus {
+  auto_analysis_limit: number;
+  quota_limit: number | null;
+  quota_remaining: number | null;
+}
+/** Batas yang benar-benar berlaku: pilihan otomatis, dibatasi kuota harian akun. */
+function AutoAnalysisLine({ status }: { status: AutoStatus }) {
+  const { auto_analysis_limit: auto, quota_limit: quota } = status;
+  const limit = quota === null ? auto : Math.min(auto, quota);
+  return (
+    <p className="text-sm text-slate-400">
+      Analisis AI otomatis:{" "}
+      {auto ? `maksimal ${limit} saham per hari` : "mati"} ·{" "}
+      <Link className="underline" href="/settings">
+        {auto ? "Ubah" : "Nyalakan di Pengaturan"}
+      </Link>
+      {auto > 0 && quota !== null && (
+        <span
+          className={
+            "block " + (status.quota_remaining === 0 ? "text-amber-300" : "")
+          }
+        >
+          {status.quota_remaining === 0
+            ? "Kuota analisis hari ini sudah habis; dilanjutkan besok."
+            : `Akun Gratis dibatasi ${quota} analisis per hari, termasuk yang manual.`}
+        </span>
+      )}
+    </p>
+  );
+}
 const SIGNALS: Signal[] = ["BUY", "HOLD", "WAIT", "SELL"];
 const NOT_ANALYSED = "none";
 const selectClass =
@@ -64,7 +94,7 @@ export default function WatchlistPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [exchange, setExchange] = useState("");
   const [signal, setSignal] = useState("");
-  const [autoLimit, setAutoLimit] = useState<number | null>(null);
+  const [auto, setAuto] = useState<AutoStatus | null>(null);
   const [sort, setSort] = useState("name");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Stock[]>([]);
@@ -123,7 +153,7 @@ export default function WatchlistPage() {
     // Keterangan tambahan saja: bila gagal dimuat, barisnya tidak ditampilkan.
     getUserQuota()
       .then((r) => {
-        if (!c.signal.aborted) setAutoLimit(r.data.auto_analysis_limit);
+        if (!c.signal.aborted) setAuto(r.data);
       })
       .catch(() => undefined);
     return () => c.abort();
@@ -230,17 +260,9 @@ export default function WatchlistPage() {
           <div>
             <h1 className="text-3xl font-bold">Watchlist Saham</h1>
             <p>Harga penutupan harian, sinyal AI terakhir, dan catatan pribadi.</p>
-            {autoLimit !== null && (
-              <p className="text-sm text-slate-400">
-                Analisis AI otomatis:{" "}
-                {autoLimit ? `maksimal ${autoLimit} saham per hari` : "mati"} ·{" "}
-                <Link className="underline" href="/settings">
-                  {autoLimit ? "Ubah" : "Nyalakan di Pengaturan"}
-                </Link>
-              </p>
-            )}
+            {auto && <AutoAnalysisLine status={auto} />}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 self-start">
             <Button
               onClick={() => {
                 setDialogError("");

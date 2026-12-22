@@ -13,12 +13,14 @@ export function AccountForms({
   notificationsEnabled,
   autoAnalysisLimit,
   aiConfigured,
+  quotaLimit,
   onSaved,
 }: {
   name: string;
   notificationsEnabled: boolean;
   autoAnalysisLimit: number;
   aiConfigured: boolean;
+  quotaLimit: number | null;
   onSaved: () => Promise<void>;
 }) {
   const [fullName, setFullName] = useState(name);
@@ -104,6 +106,12 @@ export function AccountForms({
           <p className="text-sm text-amber-300">
             Kunci API AI belum diisi di file .env server, jadi analisis otomatis
             belum akan berjalan.
+          </p>
+        )}
+        {autoLimit > 0 && quotaLimit !== null && (
+          <p className="text-sm text-amber-300">
+            Akun Gratis dibatasi {quotaLimit} analisis per hari, termasuk yang
+            manual. Analisis otomatis berhenti saat kuota habis.
           </p>
         )}
         <p className="text-sm">

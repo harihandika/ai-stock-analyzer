@@ -327,7 +327,7 @@ function StockDetail({ ticker }: { ticker: string }) {
               title={missing ? "Ambil data pasar terlebih dahulu" : undefined}
               onClick={() => sync(true)}
             >
-              Analisis Ulang AI
+              {analysis?.ai_recommendation ? "Analisis Ulang AI" : "Analisis AI"}
             </Button>
           </div>
         </header>
@@ -408,8 +408,9 @@ function StockDetail({ ticker }: { ticker: string }) {
             className="rounded-xl p-4 bg-red-950/40 text-red-300"
           >
             <p>
-              Pembaruan belum berhasil. Data terakhir yang tersedia tetap
-              ditampilkan.
+              {missing
+                ? "Data belum berhasil diambil."
+                : "Pembaruan belum berhasil. Data terakhir yang tersedia tetap ditampilkan."}
             </p>
             {actionError && <p>{actionError}</p>}
             {errors.map((e, i) => (

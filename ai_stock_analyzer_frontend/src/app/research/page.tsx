@@ -20,6 +20,7 @@ import {
   Quote,
   formatNumber,
   formatPrice,
+  toIdxTick,
 } from "@/services/market";
 
 const inputClass = "w-full rounded border border-slate-600 bg-slate-900 p-3";
@@ -668,7 +669,8 @@ function Monitoring({ initialTicker }: { initialTicker: string }) {
       apiClient.post("/alerts", {
         ticker: String(f.get("ticker")).toUpperCase(),
         kind,
-        direction: f.get("direction"),
+        // Alert sinyal tidak punya kolom arah; mengirim null ditolak server.
+        direction: kind === "signal" ? undefined : f.get("direction"),
         threshold: kind === "signal" ? null : Number(f.get("threshold")),
         signal: kind === "signal" ? f.get("signal") : null,
       }),
@@ -901,7 +903,11 @@ function Plans({ initialTicker }: { initialTicker: string }) {
           !entry.value &&
           document.activeElement !== entry
         )
-          entry.value = String(data.current_price);
+          entry.value = String(
+            initialTicker.endsWith(".JK")
+              ? toIdxTick(data.current_price)
+              : data.current_price,
+          );
       })
       .catch(() => undefined); // Saham belum tersimpan: formulir tetap bisa diisi manual.
     return () => controller.abort();

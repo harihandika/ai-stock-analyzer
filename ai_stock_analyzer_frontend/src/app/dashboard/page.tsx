@@ -12,6 +12,7 @@ import {
   changeTone,
   formatPercent,
   formatPrice,
+  formatSessionDate,
 } from "@/services/market";
 interface Pick {
   ticker: string;
@@ -163,7 +164,7 @@ export default function DashboardPage() {
                         : p.confidence_score + "%"}
                     </p>
                     <p className="text-xs text-slate-400">
-                      Data: {p.analysis_date}
+                      Data: {formatSessionDate(p.analysis_date)}
                     </p>
                   </CardContent>
                 </Card>

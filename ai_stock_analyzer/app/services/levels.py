@@ -87,8 +87,10 @@ def suggest_levels(bars: list[Bar], atr: float | None, idx: bool) -> dict:
         raise LevelsUnavailableError("ATR(14) belum tersedia untuk sesi terakhir.")
     fmt = format_number
     last = bars[-1]
-    entry = last.close
-    notes = [f"Entry: penutupan terakhir {fmt(entry)} ({last.trading_date})."]
+    # Harga yang disesuaikan dividen bisa jatuh di antara fraksi; order BEI tidak bisa.
+    tick = tick_size(last.close, idx)
+    entry = round(round(last.close / tick) * tick, 2)
+    notes = [f"Entry: penutupan terakhir {fmt(last.close)} ({last.trading_date})."]
     lows, highs = swing_points(bars)
 
     below = [bar for bar in lows if bar.low < entry]
@@ -99,7 +101,7 @@ def suggest_levels(bars: list[Bar], atr: float | None, idx: bool) -> dict:
             f"Stop {fmt(stop)}: 0,5 ATR di bawah support {fmt(support.low)} "
             f"(swing low {support.trading_date})."
         )
-        invalidation = f"Penutupan di bawah support {fmt(support.low)}."
+        invalidation = f"Penutupan di bawah support {fmt(to_tick(support.low, idx))}."
     else:
         stop = to_tick(entry - FALLBACK_STOP_ATR * atr, idx)
         why = (

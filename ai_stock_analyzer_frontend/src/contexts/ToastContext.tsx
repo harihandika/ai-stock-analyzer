@@ -64,7 +64,7 @@ function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: (id: string) =
 
   return (
     <div
-      className={`flex items-center gap-3 p-4 pr-12 min-w-[300px] rounded-xl border backdrop-blur-md shadow-lg animate-in slide-in-from-bottom-5 fade-in duration-300 relative ${bgMap[toast.type]}`}
+      className={`flex items-center gap-3 p-4 pr-16 min-w-[300px] rounded-xl border backdrop-blur-md shadow-lg animate-in slide-in-from-bottom-5 fade-in duration-300 relative ${bgMap[toast.type]}`}
     >
       {iconMap[toast.type]}
       <p className="text-sm font-medium text-white">{toast.message}</p>

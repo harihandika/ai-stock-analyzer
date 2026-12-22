@@ -153,9 +153,18 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
      (`DATA_INSUFFICIENT`): hanya saham itu yang dilewati, yang lain tetap jalan.
    - Alert "Sinyal AI baru" ikut terpicu (dan ke Telegram bila aktif) dari hasil otomatis.
 
+14. Temuan uji pengguna (22 Des 2026, branch `claude/perbaikan-temuan`):
+   - Alert "Sinyal AI baru" tidak pernah bisa disimpan dari UI: form mengirim `direction: null`
+     (422). Sekarang jalan dan diuji di smoke lewat form, bukan lewat database.
+   - Kuota akun Gratis yang membatasi analisis otomatis kini terlihat di Watchlist dan
+     Pengaturan.
+   - Harga entry (otomatis dan isian awal) mengikuti fraksi BEI; pesan kode salah ketik tidak
+     lagi menyebut "data terakhir"; tombol "Analisis AI" sebelum ada hasil; tanggal kartu BUY
+     dan tata letak notifikasi dirapikan.
+
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 196 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 198 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,

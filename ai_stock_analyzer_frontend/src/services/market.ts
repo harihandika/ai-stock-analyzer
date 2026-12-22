@@ -133,6 +133,13 @@ export function formatPercent(
 }
 
 /** Tanggal bursa tanpa jam: ditampilkan apa adanya, tidak digeser zona waktu browser. */
+/** Harga BEI terdekat yang sesuai fraksi (sama dengan `tick_size` di backend). */
+export function toIdxTick(price: number): number {
+  const tick =
+    price < 200 ? 1 : price < 500 ? 2 : price < 2000 ? 5 : price < 5000 ? 10 : 25;
+  return Math.round(price / tick) * tick;
+}
+
 export function formatSessionDate(value: string) {
   return new Date(value + "T00:00:00Z").toLocaleDateString("id-ID", {
     day: "numeric",

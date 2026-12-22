@@ -287,12 +287,14 @@ async def do_sync_stock(ticker: str, db: AsyncSession, *, progress=None):
     if not re.fullmatch(r"[A-Z0-9^][A-Z0-9.^^=\-]{0,19}", ticker_upper):
         raise HTTPException(status_code=422, detail="Kode saham tidak valid.")
     stock = await db.get(Stock, ticker_upper)
+    # Untuk saham yang belum pernah tersimpan tidak ada "data terakhir" yang bisa dijanjikan.
+    kept = "; data terakhir dipertahankan." if stock else "."
     try:
         df = await fetch_stock_history_async(ticker_upper, period="5y")
     except Exception as exc:
         raise api_error(
             "MARKET_UNAVAILABLE",
-            "Sumber data pasar gagal dihubungi; data terakhir dipertahankan.",
+            "Sumber data pasar gagal dihubungi" + kept,
             status=503,
             stage="syncing",
             retryable=True,
@@ -301,7 +303,12 @@ async def do_sync_stock(ticker: str, db: AsyncSession, *, progress=None):
     if df.empty or not set(["trading_date"] + required).issubset(df.columns):
         raise api_error(
             "MARKET_UNAVAILABLE",
-            "Histori belum tersedia dari provider; data terakhir dipertahankan.",
+            # Provider juga mengembalikan hasil kosong saat membatasi permintaan, jadi
+            # kodenya belum tentu salah.
+            "Histori belum tersedia dari provider; data terakhir dipertahankan."
+            if stock
+            else f"Data {ticker_upper} belum bisa diambil. Periksa penulisan kodenya (saham "
+            "BEI berakhiran .JK); bila sudah benar, coba lagi nanti.",
             status=503,
             stage="syncing",
             retryable=True,

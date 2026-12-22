@@ -153,6 +153,7 @@ export default function SettingsPage() {
               notificationsEnabled={user.notifications_enabled}
               autoAnalysisLimit={user.auto_analysis_limit}
               aiConfigured={aiConfigured}
+              quotaLimit={user.quota_limit}
               onSaved={async () => {
                 const r = await getUserQuota();
                 setUser(r.data);

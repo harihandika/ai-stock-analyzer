@@ -136,3 +136,14 @@ async def test_levels_endpoint_and_plan_status(client, db_session):
     assert sorted(p["status"]["state"] for p in listed) == sorted(
         [created.json()["status"]["state"], "stop"]
     )
+
+
+def test_entry_follows_the_idx_tick_even_when_adjusted_prices_do_not():
+    """Harga yang disesuaikan dividen bisa berdesimal; order BEI tetap harus sesuai fraksi."""
+    off_tick = [close + 6.84 for close in SWING[:-1]] + [13806.8388]
+    result = suggest_levels(bars(off_tick), atr=25, idx=True)
+    assert result["entry"] == 13800
+    assert result["entry_low"] <= result["entry"] <= result["entry_high"]
+    assert "13.806,84" in result["notes"][0]  # angka aslinya tetap dijelaskan
+    us = suggest_levels(bars(SWING[:-1] + [1000.1234]), atr=25, idx=False)
+    assert us["entry"] == 1000.12

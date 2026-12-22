@@ -67,7 +67,7 @@ def main():
         page.get_by_role("combobox", name="Cari saham").press("Enter")
         page.wait_for_url(re.compile(r".*/stock/BBCA.JK$"))
         print("PASS search company name + Enter resolves ticker")
-        page.get_by_role("button", name="Analisis Ulang AI", exact=True).click()
+        page.get_by_role("button", name="Analisis AI", exact=True).click()
         # The result comes from a background job (worker poll + sync + analysis + UI poll),
         # so it gets the same job-sized timeout as the completion check below.
         expect(page.get_by_text("Skor model: 88%", exact=True)).to_be_visible(timeout=30000)
@@ -80,10 +80,10 @@ def main():
         page.screenshot(path=str(OUTPUT / "stock-desktop.png"), full_page=True)
         print("PASS sync -> AI -> persisted result, chart and score")
         page.goto(BASE + "/stock/RELOAD.JK", wait_until="domcontentloaded")
-        page.get_by_role("button", name="Analisis Ulang AI", exact=True).click()
+        page.get_by_role("button", name="Analisis AI", exact=True).click()
         expect(page.get_by_text("Job analisis:", exact=False)).to_be_visible()
         page.reload(wait_until="domcontentloaded")
-        expect(page.get_by_role("button", name="Analisis Ulang AI", exact=True)).to_be_disabled()
+        expect(page.get_by_role("button", name="Analisis AI", exact=True)).to_be_disabled()
         expect(page.get_by_role("button", name="Analisis Ulang AI", exact=True)).to_be_enabled(
             timeout=30000
         )
@@ -185,6 +185,10 @@ def main():
         page.get_by_role("button", name="Jeda", exact=True).click()
         expect(page.get_by_role("button", name="Aktifkan", exact=True)).to_be_visible()
         print("PASS EOD alert creation, pause and honest unknown freshness")
+        page.get_by_label("Jenis alert").select_option("signal")
+        page.get_by_role("button", name="Simpan alert", exact=True).click()
+        expect(page.get_by_text("Sinyal AI baru BUY", exact=False)).to_be_visible()
+        print("PASS AI signal alert can be created from the form")
         page.goto(BASE + "/settings", wait_until="domcontentloaded")
         expect(page.get_by_role("heading", name="Pengaturan akun", exact=True)).to_be_visible()
         page.get_by_label("Nama lengkap", exact=True).fill("Browser Updated")
@@ -200,7 +204,8 @@ def main():
         page.goto(BASE + "/watchlist", wait_until="domcontentloaded")
         print("PASS profile editing, quota explanation and onboarding glossary")
         expect(page.get_by_role("heading", name="Watchlist Saham", exact=True)).to_be_visible()
-        expect(page.get_by_text("maksimal 5 saham per hari", exact=False)).to_be_visible()
+        # Fixture account is on the free plan, so its quota of 3 caps the chosen 5.
+        expect(page.get_by_text("maksimal 3 saham per hari", exact=False)).to_be_visible()
         print("PASS automatic AI analysis is off by default and can be enabled")
         page.wait_for_load_state("networkidle")
         before = len(refreshes)
@@ -245,11 +250,11 @@ def main():
         assert "BULLISH" not in page.locator("body").inner_text()
         page.unroute("**/stocks/BBCA.JK/analysis/latest")
         page.goto(BASE + "/stock/FAILAI.JK", wait_until="domcontentloaded")
-        page.get_by_role("button", name="Analisis Ulang AI", exact=True).click()
+        page.get_by_role("button", name="Analisis AI", exact=True).click()
         expect(
             page.get_by_role("alert").filter(has_text="Provider AI melewati batas waktu.").first
         ).to_be_visible(timeout=30000)
-        expect(page.get_by_role("button", name="Analisis Ulang AI", exact=True)).to_be_enabled(
+        expect(page.get_by_role("button", name="Analisis AI", exact=True)).to_be_enabled(
             timeout=30000
         )
         print("PASS partial API/provider failures keep genuine chart and expose error")
@@ -259,7 +264,7 @@ def main():
         ).to_be_visible()
         # A ticker that was never fetched is an empty state, not an error banner.
         assert "Pembaruan belum berhasil" not in page.locator("body").inner_text()
-        expect(page.get_by_role("button", name="Analisis Ulang AI", exact=True)).to_be_disabled()
+        expect(page.get_by_role("button", name="Analisis AI", exact=True)).to_be_disabled()
         assert page.locator("canvas").count() == 0
         assert "88%" not in page.locator("body").inner_text()
         print("PASS missing data never creates chart or investment signal")
