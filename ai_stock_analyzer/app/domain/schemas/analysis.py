@@ -121,6 +121,8 @@ class AnalysisResult(BaseModel):
     limitations: str
     horizon: str
     tokens_used: int = Field(ge=0)
+    # Ringkasan data teknikal yang dibaca AI (lihat app/services/ai_context.py).
+    input_context: dict[str, Any] | None = None
 
 
 class AnalysisExecutionResponse(BaseModel):

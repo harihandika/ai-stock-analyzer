@@ -13,6 +13,7 @@ from app.core.errors import AnalysisError, api_error
 from app.domain.models.models import AnalysisJob, DailyPrice, Stock, User
 from app.infrastructure.ai_client import ai_identity
 from app.infrastructure.market_data import market_identity
+from app.services.ai_context import benchmark_session
 from app.services.ai_service import PROMPT_VERSION
 from app.services.eod_sync import has_current_data
 from app.services.market_metadata import as_utc, utcnow
@@ -228,10 +229,13 @@ async def process_one(factory):
                     metadata = synced.get("metadata") if isinstance(synced, dict) else None
                     revision = (metadata or {}).get("data_revision") or ""
                 await stage("analyzing")
-                # Kunci per revisi: bila data berubah di antara percobaan (sesi baru atau koreksi
-                # provider), percobaan ulang menjadi permintaan sah (kuota percobaan gagal sudah
+                # Kunci per revisi: bila data berubah di antara percobaan (sesi baru, koreksi
+                # provider, atau data indeks acuan baru masuk), percobaan ulang menjadi permintaan sah (kuota percobaan gagal sudah
                 # dikembalikan), bukan IDEMPOTENCY_CONFLICT yang menutupi error aslinya.
-                result = await execute_analysis(job.ticker, db, user, f"job-{job.id}-{revision}")
+                index_date = await benchmark_session(db, await db.get(Stock, job.ticker))
+                result = await execute_analysis(
+                    job.ticker, db, user, f"job-{job.id}-{revision}-{index_date or ''}"
+                )
                 await stage("persisting")
                 await db.execute(
                     update(AnalysisJob)

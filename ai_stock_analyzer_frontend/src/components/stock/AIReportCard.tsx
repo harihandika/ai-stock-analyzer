@@ -1,5 +1,6 @@
 import { Analysis } from "@/services/market";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { AIInputSummary } from "@/components/stock/AIInputSummary";
 
 const SIGNAL_STYLE: Record<string, string> = {
   BUY: "text-emerald-400",
@@ -83,10 +84,14 @@ export function AIReportCard({ analysis }: { analysis: Analysis | null }) {
               {analysis.limitations ||
                 "Analisis berbasis harga, volume, dan indikator teknikal harian."}
             </p>
-            <p className="text-sm text-slate-400">
-              Target harga dan tingkat risiko belum tersedia dari metode yang
-              terverifikasi.
-            </p>
+            {analysis.input_context ? (
+              <AIInputSummary context={analysis.input_context} />
+            ) : (
+              <p className="text-sm text-slate-400">
+                Analisis ini dibuat dengan data versi lama (5 sesi terakhir).
+                Jalankan ulang untuk analisis dengan data lengkap.
+              </p>
+            )}
             <p className="text-xs text-slate-400">
               Data analisis: {analysis.analysis_date || "Belum diketahui"}.
               Dibuat:{" "}

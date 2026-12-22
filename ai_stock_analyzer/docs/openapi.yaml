@@ -1652,6 +1652,11 @@ components:
           type: integer
           minimum: 0.0
           title: Tokens Used
+        input_context:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Input Context
       type: object
       required:
       - id
@@ -3230,6 +3235,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/TechnicalIndicatorResponse'
           - type: 'null'
+        input_context:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Input Context
       type: object
       required:
       - ticker

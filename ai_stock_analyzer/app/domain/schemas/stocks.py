@@ -6,7 +6,7 @@ Mendefinisikan skema validasi input/output untuk data saham dan analisis.
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Generic, Literal, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -200,6 +200,8 @@ class StockAnalysisLatestResponse(BaseModel):
     ai_summary: str | None = None
     vpa_insight: str | None = None
     technical_indicators: TechnicalIndicatorResponse | None = None
+    # Ringkasan data teknikal yang dibaca AI; None untuk analisis sebelum prompt technical-r1-v4.
+    input_context: dict[str, Any] | None = None
 
 
 # ---- Watchlist Schemas ----

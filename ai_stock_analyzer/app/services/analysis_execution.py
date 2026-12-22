@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.errors import AnalysisError, api_error
 from app.domain.models.models import AIAnalysis, AnalysisRequest, Stock
 from app.infrastructure.ai_client import ai_identity
+from app.services.ai_context import benchmark_session
 from app.services.ai_service import PROMPT_VERSION, cached_analysis, result_payload, run_ai_analysis
 from app.services.market_metadata import utcnow
 from app.services.quota import quota_day, reclaim_expired, release, reserve
@@ -31,8 +32,14 @@ async def execute_analysis(ticker, db, current_user, idempotency_key=None):
         raise api_error(
             "DATA_UNVERIFIED", "Sinkronkan data pasar terlebih dahulu.", status=409, stage="data"
         )
+    index_date = await benchmark_session(db, stock)
     revision = hashlib.sha256(
-        (stock.data_revision + ":".join(ai_identity()) + PROMPT_VERSION).encode()
+        (
+            stock.data_revision
+            + ":".join(ai_identity())
+            + PROMPT_VERSION
+            + (index_date.isoformat() if index_date else "")
+        ).encode()
     ).hexdigest()
     key = hashlib.sha256((idempotency_key or (ticker + revision)).encode()).hexdigest()
     await reclaim_expired(db, user_id)

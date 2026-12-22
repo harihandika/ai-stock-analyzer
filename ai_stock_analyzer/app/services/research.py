@@ -5,6 +5,7 @@ import math
 from sqlalchemy import and_, func, select
 
 from app.domain.models.models import DailyPrice, Stock, TechnicalIndicator
+from app.services.ai_context import tradable
 from app.services.market_metadata import metadata
 
 
@@ -30,7 +31,7 @@ async def screen(db, criteria, page=1, per_page=20):
                 TechnicalIndicator.trading_date == latest.c.day,
             ),
         )
-        .where(Stock.is_active.is_(True))
+        .where(Stock.is_active.is_(True), tradable())
     )
     valid = and_(
         DailyPrice.id.is_not(None),
@@ -39,7 +40,7 @@ async def screen(db, criteria, page=1, per_page=20):
         Stock.market_source.is_not(None),
     )
     universe = await db.scalar(
-        select(func.count()).select_from(Stock).where(Stock.is_active.is_(True))
+        select(func.count()).select_from(Stock).where(Stock.is_active.is_(True), tradable())
     )
     covered = await db.scalar(select(func.count()).select_from(query.where(valid).subquery()))
     if criteria.exchange:

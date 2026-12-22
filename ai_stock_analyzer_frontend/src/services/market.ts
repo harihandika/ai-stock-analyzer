@@ -43,6 +43,53 @@ export interface Analysis {
   limitations: string | null;
   horizon: string | null;
   metadata: MarketMetadata;
+  input_context?: AIInputContext | null;
+}
+
+type Pct = number | null;
+/** Ringkasan data yang dibaca AI (backend app/services/ai_context.py). */
+export interface AIInputContext {
+  as_of: string;
+  close: number;
+  returns_pct?: Record<string, Pct>;
+  range_52w?: {
+    sessions_available: number;
+    high: number;
+    low: number;
+    position_pct: Pct;
+  };
+  volume?: { last: number; avg_20_sesi: Pct; ratio_vs_avg_20: Pct };
+  trend?: {
+    close_vs_ema_20_pct?: Pct;
+    close_vs_ema_50_pct?: Pct;
+    close_vs_ema_200_pct?: Pct;
+    ema50_vs_ema200?: "Uptrend" | "Downtrend" | null;
+  };
+  momentum?: {
+    rsi_14?: Pct;
+    rsi_14_5_sesi_lalu?: Pct;
+    macd_histogram?: Pct;
+    macd_cross_10_sesi?: { type: "bullish" | "bearish"; sessions_ago: number } | null;
+  };
+  volatility?: { atr_14: Pct; atr_pct_of_close: Pct };
+  obv_20_sesi?: string | null;
+  levels?: {
+    unavailable?: string;
+    nearest_support?: { price: number } | null;
+    nearest_resistance?: { price: number } | null;
+    suggested_stop?: number;
+    suggested_target?: number;
+    reward_risk?: Pct;
+  };
+  benchmark?: {
+    name: string;
+    unavailable?: string;
+    as_of?: string;
+    same_session_as_stock?: boolean;
+    returns_pct?: Record<string, Pct>;
+    stock_minus_index_return_pct?: Record<string, Pct>;
+    ema50_vs_ema200?: "Uptrend" | "Downtrend" | null;
+  } | null;
 }
 export function formatPrice(
   value: number | string | null | undefined,

@@ -1,38 +1,26 @@
 import json
 
-import pandas as pd
 
+def build_analysis_prompt(ticker: str, context: dict) -> tuple[str, str]:
+    """System prompt dan user prompt (JSON padat) dari konteks `ai_context.build_context`."""
+    system_prompt = """You are an expert technical analyst (Smart Money Concepts, Volume Price Analysis, Wyckoff, trend and momentum) for the instrument and exchange provided by the user.
+Your task is to analyze the provided technical data and give a concise technical interpretation with explicit uncertainty.
+The user provides precomputed technical data as JSON. All numbers are already calculated from stored daily closes; null means the data is not available, never zero.
 
-def build_analysis_prompt(
-    ticker: str, df: pd.DataFrame, latest_indicators: dict
-) -> tuple[str, str]:
-    """
-    Merangkai System Prompt dan User Prompt untuk dikirim ke Claude.
-    Mengubah raw DataFrame dan indicator menjadi format JSON padat agar hemat token.
+How to read the input:
+- returns_pct: price change over 5/20/60/250 sessions. Compare short vs long horizons to judge trend and pullbacks.
+- range_52w: position_pct 0 = at the 52-week low, 100 = at the 52-week high. Near the high means strength but possibly extended; near the low means weakness. sessions_available below 250 means less than a year of history.
+- volume.ratio_vs_avg_20: last session volume vs the previous 20-session average. Above 1.5 confirms a move; a rise on low volume is weak evidence.
+- trend: close vs EMA 20/50/200 in percent, EMA 50 vs EMA 200, and the 10-session change of EMA 50 (slope).
+- momentum: RSI 14 now and 5 sessions ago (above 70 overbought, below 30 oversold; watch divergence with price), MACD, signal, histogram, and the most recent MACD cross within 10 sessions.
+- volatility.atr_pct_of_close: typical daily range in percent; use it to judge whether stops and targets are realistic.
+- obv_20_sesi: on-balance volume direction over 20 sessions (accumulation vs distribution).
+- levels: nearest support/resistance and a suggested stop/target with reward_risk, computed deterministically from swing points and ATR. Refer to these levels; never invent other price levels.
+- benchmark: the market index for this exchange (e.g. IHSG). stock_minus_index_return_pct > 0 means the stock outperformed the index. In a falling market (index below EMA 200 or Downtrend) require stronger confirmation before BUY. If same_session_as_stock is false, the index data is older than the stock data, so treat the comparison with caution. If benchmark is null or unavailable, say the market context is missing.
+- patterns and wyckoff: detected SMC/classic patterns and Wyckoff state on the last session. Order Blocks are support/resistance zones; Liquidity Sweeps confirm false breakouts; Cup & Handle and Bull Flag are bullish continuation; VPA flags (Stopping Volume, No Demand, Climactic Volume) are in recent_sessions.
+- recent_sessions: the last 10 daily OHLCV bars with RSI and VPA flags.
 
-    Args:
-        ticker: Simbol saham (contoh: BBCA.JK)
-        df: DataFrame harga terakhir (direkomendasikan ambil 5-10 baris terakhir saja)
-        latest_indicators: Dictionary berisi Wyckoff & SMC pattern terakhir dari database
-
-    Returns:
-        tuple(system_prompt, user_prompt)
-    """
-
-    # 1. System Prompt (Instruksi Peran & Format)
-    system_prompt = """You are an expert Smart Money Concept (SMC) and Volume Price Analysis (VPA) analyst for the instrument and exchange provided by the user.
-Your task is to analyze the provided technical data and provide a concise technical interpretation with explicit uncertainty.
-The user will provide technical data formatted as JSON.
-
-Analyze the data based on:
-1. VPA anomalies (Stopping Volume, No Demand, Climactic Volume).
-2. Wyckoff Phases (Spring, SOS) - if available.
-3. SMC Patterns:
-   - FVG (Fair Value Gap), BOS, CHoCH.
-   - Order Blocks (Bullish/Bearish): Evaluate these as strong support/resistance zones for entry or exit.
-   - Liquidity Sweeps (Low/High): Treat these as confirmation of false breakouts and potential reversals.
-4. Classic Patterns (Cup & Handle, Bull Flag) as strong bullish continuation signals.
-5. Trend direction (EMA 50 vs EMA 200).
+Every item in supporting_factors and opposing_factors must cite at least one concrete number or level from the input (e.g. "RSI 72 naik dari 58 dalam 5 sesi", "harga 3% di bawah resistance 9.450").
 
 Recommendation meanings (long-only, for a retail investor):
 - BUY: a confirmed bullish setup in the provided data; entering now is justified.
@@ -55,64 +43,5 @@ Your response MUST be ONLY a raw JSON object (without markdown code blocks) with
 Do NOT wrap the JSON in ```json ``` tags. Respond only with the JSON object.
 Do not infer fundamentals, profits, or calibrated probabilities from technical data. Missing indicators are missing evidence, not positive signals.\nEnsure output is in Bahasa Indonesia except for the recommendation standard (BUY/HOLD/WAIT/SELL)."""
 
-    # 2. Persiapkan ringkasan data harian (Hemat token: ambil 5 hari terakhir jika lebih besar)
-    df_recent = df.tail(5) if len(df) > 5 else df
-
-    recent_price_action = []
-    for _, row in df_recent.iterrows():
-        # Gunakan atribut tanggal jika index adalah datetime
-        date_str = (
-            str(row.name)[:10]
-            if isinstance(row.name, pd.Timestamp)
-            else str(row.get("trading_date", ""))[:10]
-        )
-
-        anomalies = []
-        if row.get("stopping_volume"):
-            anomalies.append("Stopping Volume")
-        if row.get("no_demand"):
-            anomalies.append("No Demand")
-        if row.get("climactic_volume"):
-            anomalies.append("Climactic Volume")
-
-        recent_price_action.append(
-            {
-                "date": date_str,
-                "close": round(row.get("close", 0), 2),
-                "volume": int(row.get("volume", 0)),
-                "rsi": round(row.get("rsi_14", 0), 1) if not pd.isna(row.get("rsi_14")) else None,
-                "vpa_anomalies": anomalies,
-            }
-        )
-
-    # Tren EMA
-    last_row = df_recent.iloc[-1]
-    ema_50 = last_row.get("ema_50")
-    ema_200 = last_row.get("ema_200")
-    if pd.isna(ema_50) or pd.isna(ema_200):
-        trend = "Unknown"
-    elif ema_50 > ema_200:
-        trend = "Uptrend"
-    else:
-        trend = "Downtrend"
-
-    # Filter pola terbaru dari smc_patterns untuk mempermudah AI
-    raw_smc = latest_indicators.get("smc_patterns", {})
-    active_smc_patterns = {k: v for k, v in raw_smc.items() if v}
-
-    # 3. User Prompt (Data Context)
-    user_context = {
-        "ticker": ticker,
-        "current_price": recent_price_action[-1]["close"] if recent_price_action else 0,
-        "macro_trend_ema50_vs_200": trend,
-        "latest_smc_and_classic_patterns": active_smc_patterns,
-        "latest_wyckoff": {
-            "is_spring": latest_indicators.get("is_spring", False),
-            "wyckoff_phase": latest_indicators.get("wyckoff_phase", None),
-        },
-        "recent_5_days_price_action": recent_price_action,
-    }
-
-    user_prompt = json.dumps(user_context, separators=(",", ":"))
-
+    user_prompt = json.dumps(context, separators=(",", ":"), ensure_ascii=False, default=str)
     return system_prompt, user_prompt

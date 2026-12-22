@@ -22,6 +22,8 @@ DEFAULT_TICKERS = [
     "ANTM.JK", "INCO.JK", "MDKA.JK", "AMMN.JK", "PGAS.JK",
     "MEDC.JK", "AKRA.JK", "SMGR.JK", "JSMR.JK", "BRPT.JK",
     "TPIA.JK", "INKP.JK", "CTRA.JK", "BSDE.JK", "PWON.JK",
+    # IHSG: acuan kondisi pasar untuk analisis AI; tidak tampil di daftar saham/screener.
+    "^JKSE",
 ]
 
 
@@ -57,7 +59,9 @@ async def _main(tickers) -> int:
         await engine.dispose()
     print(f"Selesai: {len(tickers) - len(failed)} berhasil, {len(failed)} gagal.")
     if failed:
-        print("Coba lagi yang gagal: python -m scripts.sync_universe " + " ".join(failed))
+        # Tanda kutip: ^ (mis. ^JKSE) adalah karakter escape di Command Prompt Windows.
+        retry = " ".join(f'"{ticker}"' if "^" in ticker else ticker for ticker in failed)
+        print("Coba lagi yang gagal: python -m scripts.sync_universe " + retry)
     return 1 if failed else 0
 
 

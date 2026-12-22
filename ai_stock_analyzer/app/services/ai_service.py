@@ -1,21 +1,24 @@
 """Validated, revisioned analysis results. Database results are the shared cache."""
 
-from decimal import Decimal
-
-import pandas as pd
 from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.core.errors import AnalysisError
-from app.domain.models.models import AIAnalysis, DailyPrice, Stock, TechnicalIndicator
+from app.domain.models.models import AIAnalysis, Stock
 from app.domain.schemas.analysis import ModelAnalysis
 from app.infrastructure.ai_client import ai_identity
 from app.infrastructure.ai_client import call_analysis_model as call_claude_sonnet
+from app.services.ai_context import (
+    benchmark_session,
+    build_context,
+    display_summary,
+    load_inputs,
+)
 from app.services.market_metadata import as_utc, utcnow
 from app.services.prompt_builder import build_analysis_prompt
 
 # Naikkan bila prompt berubah: cache analisis dan sidik jari job memakai nilai ini.
-PROMPT_VERSION = "technical-r1-v3"
+PROMPT_VERSION = "technical-r1-v4"
 
 
 def result_payload(record, *, cached=False):
@@ -42,7 +45,7 @@ def result_payload(record, *, cached=False):
 async def cached_analysis(db, ticker, revision):
     if not revision:
         return None
-    return (
+    record = (
         await db.execute(
             select(AIAnalysis)
             .where(
@@ -57,6 +60,14 @@ async def cached_analysis(db, ticker, revision):
             .limit(1)
         )
     ).scalar_one_or_none()
+    if record is None:
+        return None
+    # Data indeks (mis. IHSG) yang datang setelah analisis dibuat adalah input baru.
+    available = await benchmark_session(db, await db.get(Stock, ticker))
+    benchmark = ((record.details or {}).get("input_context") or {}).get("benchmark") or {}
+    if available is not None and (benchmark.get("as_of") or "") < available.isoformat():
+        return None
+    return record
 
 
 async def run_ai_analysis(ticker, db, analyzed_by=None, *, commit=True):
@@ -71,34 +82,7 @@ async def run_ai_analysis(ticker, db, analyzed_by=None, *, commit=True):
     cached = await cached_analysis(db, ticker, stock.data_revision)
     if cached:
         return result_payload(cached, cached=True)
-    prices = list(
-        reversed(
-            (
-                await db.execute(
-                    select(DailyPrice)
-                    .where(DailyPrice.stock_ticker == ticker)
-                    .order_by(DailyPrice.trading_date.desc())
-                    .limit(10)
-                )
-            )
-            .scalars()
-            .all()
-        )
-    )
-    techs = list(
-        reversed(
-            (
-                await db.execute(
-                    select(TechnicalIndicator)
-                    .where(TechnicalIndicator.stock_ticker == ticker)
-                    .order_by(TechnicalIndicator.trading_date.desc())
-                    .limit(5)
-                )
-            )
-            .scalars()
-            .all()
-        )
-    )
+    prices, techs = await load_inputs(db, ticker)
     if (
         len(prices) < 5
         or not techs
@@ -120,32 +104,9 @@ async def run_ai_analysis(ticker, db, analyzed_by=None, *, commit=True):
         "price_adjustment": stock.price_adjustment,
         "volume_adjustment": stock.volume_adjustment,
     }
-    tech_map = {t.trading_date: t for t in techs}
-    data = []
-    for p in prices:
-        row = {"trading_date": p.trading_date, "volume": p.volume}
-        row.update({k: float(getattr(p, k)) for k in ["open", "high", "low", "close"]})
-        for k in [
-            "rsi_14",
-            "ema_50",
-            "ema_200",
-            "stopping_volume",
-            "no_demand",
-            "climactic_volume",
-        ]:
-            value = getattr(tech_map.get(p.trading_date), k, None)
-            row[k] = float(value) if isinstance(value, Decimal) else value
-        data.append(row)
     latest = techs[-1]
-    system, prompt = build_analysis_prompt(
-        ticker,
-        pd.DataFrame(data),
-        {
-            "smc_patterns": latest.smc_patterns,
-            "is_spring": latest.is_spring,
-            "wyckoff_phase": latest.wyckoff_phase,
-        },
-    )
+    context = await build_context(db, stock, prices, techs)
+    system, prompt = build_analysis_prompt(ticker, context)
     raw = await call_claude_sonnet(system, prompt)
     try:
         validated = ModelAnalysis.model_validate(raw)
@@ -179,6 +140,7 @@ async def run_ai_analysis(ticker, db, analyzed_by=None, *, commit=True):
         details={
             **validated.model_dump(exclude={"confidence_score", "recommendation"}),
             "input_metadata": input_metadata,
+            "input_context": display_summary(context),
         },
     )
     db.add(record)

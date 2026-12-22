@@ -49,6 +49,7 @@ from app.infrastructure.market_data import (
     fetch_stock_info_async,
     market_identity,
 )
+from app.services.ai_context import tradable
 from app.services.indicator_engine import calculate_indicators, detect_vpa_signals
 from app.services.market_metadata import (
     as_utc,
@@ -92,6 +93,9 @@ async def list_stocks(
     condition = Stock.is_active.is_(True)
     if q:
         condition = condition & (Stock.ticker.ilike(f"%{q}%") | Stock.company_name.ilike(f"%{q}%"))
+    else:
+        # Indeks acuan (mis. ^JKSE) bisa dicari dan dibuka, tetapi bukan bagian daftar saham.
+        condition = condition & tradable()
 
     # Count total
     count_stmt = select(func.count()).select_from(Stock).where(condition)
@@ -136,7 +140,7 @@ async def recommendations(
         await db.execute(
             select(Stock, AIAnalysis)
             .join(AIAnalysis, AIAnalysis.id == latest)
-            .where(Stock.is_active.is_(True), AIAnalysis.recommendation == "BUY")
+            .where(Stock.is_active.is_(True), tradable(), AIAnalysis.recommendation == "BUY")
             .order_by(AIAnalysis.confidence_score.desc(), Stock.ticker)
             .limit(20)
         )
@@ -631,6 +635,9 @@ async def get_latest_analysis(
         confidence_score=latest_analysis.confidence_score if latest_analysis else None,
         ai_summary=latest_analysis.ai_summary if latest_analysis else None,
         vpa_insight=latest_analysis.vpa_insight if latest_analysis else None,
+        input_context=(latest_analysis.details or {}).get("input_context")
+        if latest_analysis
+        else None,
         technical_indicators=TechnicalIndicatorResponse.model_validate(latest_indicator)
         if latest_indicator
         else None,

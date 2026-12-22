@@ -171,7 +171,7 @@ async def test_sync_universe_continues_after_failures(db_session, monkeypatch):
     from scripts.sync_universe import DEFAULT_TICKERS, sync_all
 
     assert len(DEFAULT_TICKERS) == len(set(DEFAULT_TICKERS))
-    assert all(ticker.endswith(".JK") for ticker in DEFAULT_TICKERS)
+    assert all(ticker.endswith(".JK") or ticker == "^JKSE" for ticker in DEFAULT_TICKERS)
 
     async def fake_sync(ticker, db, **_):
         if ticker == "BAD.JK":

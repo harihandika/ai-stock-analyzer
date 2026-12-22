@@ -106,10 +106,25 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
      "Buat alert stop & target" membuat dua alert harga berlabel (tanpa duplikat).
    - Rekomendasi AI kini BUY/HOLD/WAIT/SELL (SELL = keluar/hindari, bukan short), prompt
      `technical-r1-v3`; kartu AI menampilkan arti tiap label.
+10. Data AI lebih lengkap (22 Des 2026, branch `claude/data-ai-lengkap`):
+   - `app/services/ai_context.py` menghitung ringkasan dari data tersimpan (~260 sesi harga,
+     30 sesi indikator): return 5/20/60/250 sesi, rentang 52 minggu, volume vs rata-rata 20
+     sesi, close vs EMA 20/50/200 dan kemiringan EMA 50, RSI sekarang vs 5 sesi lalu, MACD
+     dan persilangannya, ATR %, arah OBV, level dari `levels.py`, 10 sesi OHLCV terakhir,
+     dan kondisi IHSG (`^JKSE`) beserta selisih return saham vs indeks. None = belum ada data.
+   - Prompt `technical-r1-v4` (`prompt_builder.py`) mengirim ringkasan itu sebagai JSON dan
+     mewajibkan setiap faktor menyebut angka dari input. Skema keluaran AI tidak berubah.
+   - Ringkasan (tanpa 10 sesi mentah) disimpan di `details.input_context` dan ditampilkan di
+     kartu AI ("Data yang dibaca AI"). Analisis lama tanpa ringkasan diberi catatan.
+   - IHSG disimpan sebagai saham `^JKSE` (masuk daftar `sync_universe`, ikut sync harian),
+     tetapi tidak tampil di daftar saham tanpa pencarian, screener, atau rekomendasi
+     (`ai_context.tradable()`). Tanpa data IHSG, AI diberi tahu bahwa konteks pasar kosong.
+   - Tanggal data IHSG ikut menjadi identitas input (`benchmark_session`): analisis yang
+     dibuat sebelum IHSG tersedia tidak dipakai ulang dari cache.
 
 ## Cara memverifikasi perubahan
 
-- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 170 lulus).
+- Backend: `cd ai_stock_analyzer && python -m pytest tests/ -q` (terakhir: 178 lulus).
 - Frontend: `npm run lint` dan `npm run build` di `ai_stock_analyzer_frontend`.
 - Smoke browser dengan data tiruan: lihat job `browser` di `.github/workflows/` untuk cara
   menyalakan `tests.browser_app`, `tests.browser_worker`, dan `next start` di port 3001,
@@ -140,9 +155,11 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 
 1. Uji Telegram dengan bot sungguhan milik pemilik (butuh token dari @BotFather).
 2. Temuan uji pengguna yang belum dikerjakan:
-   - AI hanya menerima 10 hari harga dan 5 hari indikator; level otomatis belum dikirim ke
-     prompt AI.
-   - Watchlist tanpa label sinyal AI terakhir; belum ada rekam jejak akurasi AI.
+   - Belum ada rekam jejak akurasi AI (BUY/SELL dulu vs harga sesudahnya).
+   - Watchlist tanpa label sinyal AI terakhir.
+   - Data AI sungguhan dengan prompt `technical-r1-v4` belum dicoba di komputer pemilik:
+     jalankan `python -m scripts.sync_universe "^JKSE"` (tanda kutip wajib di Command
+     Prompt), lalu analisis ulang satu saham.
    - Teks Free/Premium, statistik dashboard yang memenuhi layar ponsel, belum ada onboarding.
    - Provider EODHD masih selalu berhenti di hari kemarin (`_fetch_eodhd_history`).
    - Notifikasi Telegram best-effort: pesan yang gagal tidak dicoba ulang.

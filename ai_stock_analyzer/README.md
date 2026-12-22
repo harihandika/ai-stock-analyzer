@@ -112,7 +112,8 @@ yang sama.
    ```bash
    python -m scripts.set_tier email@anda.com premium
    ```
-4. **Isi daftar saham awal** (40 saham besar BEI, butuh beberapa menit). Bisa juga ticker pilihan
+4. **Isi daftar saham awal** (40 saham besar BEI plus IHSG `^JKSE` sebagai acuan pasar untuk AI,
+   butuh beberapa menit). Bisa juga ticker pilihan
    sendiri, misalnya `python -m scripts.sync_universe BBCA.JK GOTO.JK`:
    ```bash
    python -m scripts.sync_universe
