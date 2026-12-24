@@ -1,7 +1,20 @@
 # AI Stock Analyzer - Handover
 
-Status per 14 Desember 2026, di `main` (branch `claude/audit-kesiapan-pasar` sudah digabung
-fast-forward ke `main`; kerja baru langsung dari `main` atau branch baru darinya).
+Status per 24 Desember 2026. Semua pekerjaan di bawah sudah ada di `main`; kerja baru dibuat
+di branch dari `main`, dan digabung hanya setelah pemilik menyetujui.
+
+## Posisi terakhir (baca ini dulu)
+
+- Perbaikan hasil uji pengguna (poin 14) sudah digabung (`1d94191`); CI hijau.
+- Semua fitur sejak 14 Des 2026 hanya diuji dengan data dan AI tiruan. Pemilik belum bisa
+  mengetes sendiri.
+- Dari sesi cloud, harga Yahoo tidak bisa diambil (ditolak karena alamat server, terakhir
+  dicoba 23 Des). Jangan menyamar sebagai klien lain untuk melewatinya.
+- Tes Gemini asli dari sesi cloud **dilewati atas keputusan pemilik** (24 Des). Kunci yang
+  disimpan sebagai secret `Authorization: Bearer` ditolak Google (400). Aplikasi sendiri
+  mengirim header `x-goog-api-key`, yang tidak bisa disimpan lewat form di sesi.
+- Belum terbukti dengan layanan asli: prompt `technical-r1-v4` ke Gemini, data IHSG dari
+  Yahoo, pengiriman Telegram.
 
 ## Tujuan saat ini
 
@@ -16,7 +29,7 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 - `ai_stock_analyzer_frontend/` - Next.js 16 (baca `AGENTS.md` di folder itu: API Next 16
   berbeda, misalnya `src/proxy.ts` menggantikan middleware).
 
-## Sudah dikerjakan di branch ini
+## Sudah dikerjakan
 
 1. Audit kesiapan pasar: `ai_stock_analyzer/docs/audit_kesiapan_pasar_2026-12-13.md`
    (bagian "Status perbaikan" berisi apa yang sudah dan belum dikerjakan).
@@ -153,7 +166,7 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
      (`DATA_INSUFFICIENT`): hanya saham itu yang dilewati, yang lain tetap jalan.
    - Alert "Sinyal AI baru" ikut terpicu (dan ke Telegram bila aktif) dari hasil otomatis.
 
-14. Temuan uji pengguna (22 Des 2026, branch `claude/perbaikan-temuan`):
+14. Temuan uji pengguna (22 Des 2026, branch `claude/perbaikan-temuan`, sudah digabung):
    - Alert "Sinyal AI baru" tidak pernah bisa disimpan dari UI: form mengirim `direction: null`
      (422). Sekarang jalan dan diuji di smoke lewat form, bukan lewat database.
    - Kuota akun Gratis yang membatasi analisis otomatis kini terlihat di Watchlist dan
@@ -194,6 +207,7 @@ Prioritas: aplikasi yang jalan dengan baik dan nyaman dipakai sendiri.
 ## Rencana berikutnya (urutan prioritas pemilik)
 
 1. Uji Telegram dengan bot sungguhan milik pemilik (butuh token dari @BotFather).
+   - Usulan fitur berikutnya, belum diminta pemilik: ringkasan harian ke Telegram.
 2. Temuan uji pengguna yang belum dikerjakan:
    - Rekam jejak AI baru berisi sinyal sejak 14 Des 2026; nilai setelah 30+ sinyal BUY genap.
    - Data AI sungguhan dengan prompt `technical-r1-v4` belum dicoba di komputer pemilik:
